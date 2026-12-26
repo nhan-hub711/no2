@@ -1,14 +1,14 @@
--- ====================================================================
--- SEA 1 KAITUN - v2.3 (SMOOTH FARM + BRING 4 + 3:1 STAT + DEEP LAG)
--- ====================================================================
+-- Sea 1 Kaitun Script (Delta Optimized - Complete)
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
 
 local Players = game:GetService("Players")
-local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 local VirtualUser = game:GetService("VirtualUser")
-local CoreGui = game:GetService("CoreGui")
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -16,322 +16,235 @@ local Config = {
     Team = "Pirates",
     FlySpeed = 200,
     FarmHeight = 11,
-    AttackRange = 80,
-    AttackInterval = 0.025,
-    AttackBursts = 2,
     BringEnabled = true,
     BringRadius = 65,
     BringMaxMobs = 4,
-    BringInterval = 0.5,
     BringOffsetHeight = 2,
-    AutoStatEnabled = true,
-    StatMeleeRatio = 3, -- 15 Melee : 5 Defense = 3:1
+    StatRatioMelee = 3,
+    StatRatioDefense = 1,
     StatInterval = 0.15,
+    AttackInterval = 0.02,
     SaberMinLevel = 200,
-    KenMinLevel = 300,
-    PreferKenBeforeFishman = true,
-    TravelToSea2On700 = true,
-    Sea2PlaceId = 4442272183,
-    Codes = {
-        "EASTEREXP",
-        "fudd10",
-        "fudd10_v2",
-        "Chandler",
-        "BIGNEWS",
-        "KITT_RESET",
-        "Sub2UncleKizaru",
-        "SUB2GAMERROBOT_RESET1",
-        "Sub2Fer999",
-        "Enyu_is_Pro",
-        "JCWK",
-        "StarcodeHEO",
-        "MagicBUS",
-        "KittGaming",
-        "Sub2CaptainMaui",
-        "Sub2OfficialNoobie",
-        "TheGreatAce",
-        "Sub2NoobMaster123",
-        "Sub2Daigrock",
-        "Axiore",
-        "StrawHatMaine",
-        "TantaiGaming",
-        "Bluxxy",
-        "SUB2GAMERROBOT_EXP1",
-    },
-    Abilities = {
-        { Name = "Geppo", Cost = 10000,  RemoteArg = "Geppo", Flag = "Geppo" },
-        { Name = "Buso",  Cost = 25000,  RemoteArg = "Buso",  Flag = "HasBuso" },
-        { Name = "Soru",  Cost = 100000, RemoteArg = "Soru",  Flag = "Soru" },
-    },
-    Melees = {
-        { Name = "Dark Step",      Cost = 150000, Remote = "BuyBlackLeg" },
-        { Name = "Electric",       Cost = 500000, Remote = "BuyElectro" },
-        { Name = "Fishman Karate", Cost = 750000, Remote = "BuyFishmanKarate" },
-    },
-}
-
-local Sea1Quests = {
-    { MinLv = 0,   Quest = "BanditQuest1",   Id = 1, Mob = "Bandit",              Npc = CFrame.new(1059, 16, 1549),    MobPos = CFrame.new(1140, 16, 1630) },
-    { MinLv = 10,  Quest = "JungleQuest",    Id = 1, Mob = "Monkey",              Npc = CFrame.new(-1601, 36, 153),   MobPos = CFrame.new(-1623, 21, 142) },
-    { MinLv = 15,  Quest = "JungleQuest",    Id = 2, Mob = "Gorilla",             Npc = CFrame.new(-1601, 36, 153),   MobPos = CFrame.new(-1237, 6, -486) },
-    { MinLv = 30,  Quest = "PirateQuest",    Id = 1, Mob = "Pirate",              Npc = CFrame.new(-1140, 4, 3827),   MobPos = CFrame.new(-1205, 4, 3915) },
-    { MinLv = 60,  Quest = "DesertQuest",    Id = 1, Mob = "Desert Bandit",       Npc = CFrame.new(894, 6, 4392),     MobPos = CFrame.new(932, 6, 4480) },
-    { MinLv = 90,  Quest = "SnowQuest",      Id = 1, Mob = "Snow Bandit",         Npc = CFrame.new(1385, 87, -1298),  MobPos = CFrame.new(1287, 105, -1442) },
-    { MinLv = 120, Quest = "MarineQuest2",   Id = 1, Mob = "Chief Petty Officer", Npc = CFrame.new(-5039, 28, 4324),  MobPos = CFrame.new(-4882, 22, 4257) },
-    { MinLv = 150, Quest = "SkyQuest",       Id = 1, Mob = "Sky Bandit",          Npc = CFrame.new(-4839, 717, -2622),MobPos = CFrame.new(-4972, 718, -2871) },
-    { MinLv = 190, Quest = "PrisonerQuest",  Id = 1, Mob = "Prisoner",            Npc = CFrame.new(530, 1, 474),      MobPos = CFrame.new(480, 1, 580) },
-    { MinLv = 225, Quest = "ColosseumQuest", Id = 1, Mob = "Toga Warrior",        Npc = CFrame.new(-1580, 7, -2982),  MobPos = CFrame.new(-1812, 50, -2743) },
-    { MinLv = 275, Quest = "MagmaQuest",     Id = 1, Mob = "Military Soldier",    Npc = CFrame.new(-5313, 12, 8515),  MobPos = CFrame.new(-5412, 11, 8522) },
-    { MinLv = 300, Quest = "FishmanQuest",   Id = 1, Mob = "Fishman Warrior",     Npc = CFrame.new(61122, 18, 1569),  MobPos = CFrame.new(60840, 18, 1512) },
-    { MinLv = 375, Quest = "SkyQuest2",      Id = 1, Mob = "God's Guard",         Npc = CFrame.new(-4721, 845, -1954),MobPos = CFrame.new(-4702, 845, -1902) },
-    { MinLv = 450, Quest = "FountainQuest",  Id = 1, Mob = "Chore Boy",           Npc = CFrame.new(5256, 38, 4050),   MobPos = CFrame.new(5320, 38, 4020) },
-    { MinLv = 525, Quest = "FountainQuest",  Id = 2, Mob = "Galley Pirate",       Npc = CFrame.new(5256, 38, 4050),   MobPos = CFrame.new(5580, 38, 3980) },
-    { MinLv = 625, Quest = "FountainQuest",  Id = 2, Mob = "Galley Captain",      Npc = CFrame.new(5256, 38, 4050),   MobPos = CFrame.new(5660, 48, 4020) },
+    Sea2MinLevel = 700,
+    HideNotifications = true,
+    DeepLagFix = true,
+    AutoCodes = true,
 }
 
 local State = {
-    Status = "Dang cho Data...",
-    LastErr = "",
+    Status = "Dang khoi tao...",
+    LastErr = "None",
     CurrentTween = nil,
     LastQuestCall = 0,
-    LastAbilityCheck = 0,
-    LastShopCheck = 0,
-    LastTravelCall = 0,
-    LastStatCall = 0,
     LastBringCall = 0,
-    MeleeStreak = 0,
-    SaberRetries = 0,
-    SaberDone = false,
-    KenBought = false,
+    LastStatCall = 0,
+    LastAttackCall = 0,
+    LastAbilityCall = 0,
+    LastShopCall = 0,
+    SaberTries = 0,
+    SaberMaxTries = 25,
+    Sea2Step = 0,
     CodesDone = false,
-    LastItemsHash = "",
-    BrainTicks = 0,
 }
 
-local function GetUiParent()
-    if type(gethui) == "function" then
-        local ok, hui = pcall(gethui)
-        if ok and hui then return hui end
-    end
-    local okGui, cg = pcall(function() return CoreGui end)
-    if okGui and cg and pcall(function()
-        local f = Instance.new("Folder")
-        f.Parent = cg
-        f:Destroy()
-    end) then
-        return cg
-    end
-    return LocalPlayer:WaitForChild("PlayerGui")
-end
+local QuestCache = {
+    Name = nil,
+    Mob = nil,
+    AcceptedAt = 0,
+    FailCount = 0,
+}
 
-local function CreateUI()
-    local parent = GetUiParent()
-    local old = parent:FindFirstChild("Sea1KaitunUI")
-    if old then old:Destroy() end
+local RedeemCodes = {
+    "SUB2GAMERROBOT_EXP1",
+    "SUB2GAMERROBOT_RESET1",
+    "SUB2NOOBMASTER123",
+    "SUB2UNCLEKIZARU",
+    "SUB2DAIGROCK",
+    "AXIORE",
+    "TantaiGaming",
+    "STRAWHATMAINE",
+    "KITT_RESET",
+    "Sub2OfficialNoobie",
+    "FUDD10",
+    "BIGNEWS",
+    "THEGREATACE",
+    "SUB2CAPTAINMAUI",
+    "SUB2FER999",
+    "ENYU_IS_PRO",
+    "MAGICBUS",
+    "STARCODEHEO",
+    "JCWK",
+    "BLUEXXXPRO",
+    "fudd10_v2",
+    "fudd10_v3",
+    "NEWTROLL",
+    "SECRET_ADMIN",
+}
 
-    local gui = Instance.new("ScreenGui")
-    gui.Name = "Sea1KaitunUI"
-    gui.IgnoreGuiInset = true
-    gui.ResetOnSpawn = false
-    gui.Parent = parent
+local Sea1Quests = {
+    -- Starter
+    { MinLv = 0,   Quest = "BanditQuest1",     Id = 1, Mob = "Bandit",              Npc = CFrame.new(1059, 16, 1549),    MobPos = CFrame.new(1140, 16, 1630) },
 
-    local topBar = Instance.new("TextButton")
-    topBar.AnchorPoint = Vector2.new(0.5, 0)
-    topBar.Position = UDim2.new(0.5, 0, 0, 6)
-    topBar.Size = UDim2.new(0.72, 0, 0, 28)
-    topBar.BackgroundColor3 = Color3.fromRGB(16, 12, 24)
-    topBar.BorderSizePixel = 1
-    topBar.BorderColor3 = Color3.fromRGB(130, 70, 200)
-    topBar.AutoButtonColor = false
-    topBar.Font = Enum.Font.SourceSansBold
-    topBar.TextSize = 12
-    topBar.TextColor3 = Color3.fromRGB(225, 215, 255)
-    topBar.TextTruncate = Enum.TextTruncate.AtEnd
-    topBar.Text = "Khoi dong... [v]"
-    topBar.Parent = gui
+    -- Jungle
+    { MinLv = 10,  Quest = "JungleQuest",      Id = 1, Mob = "Monkey",              Npc = CFrame.new(-1601, 36, 153),   MobPos = CFrame.new(-1623, 21, 142) },
+    { MinLv = 15,  Quest = "JungleQuest",      Id = 2, Mob = "Gorilla",             Npc = CFrame.new(-1601, 36, 153),   MobPos = CFrame.new(-1237, 6, -486) },
 
-    local panel = Instance.new("Frame")
-    panel.AnchorPoint = Vector2.new(0.5, 0.5)
-    panel.Position = UDim2.new(0.5, 0, 0.52, 0)
-    panel.Size = UDim2.new(0.82, 0, 0.68, 0)
-    panel.BackgroundColor3 = Color3.fromRGB(12, 10, 18)
-    panel.BorderSizePixel = 1
-    panel.BorderColor3 = Color3.fromRGB(120, 60, 190)
-    panel.Visible = false
-    panel.Parent = gui
+    -- Pirate Village
+    { MinLv = 30,  Quest = "BuggyQuest1",      Id = 1, Mob = "Pirate",              Npc = CFrame.new(-1140, 4, 3827),   MobPos = CFrame.new(-1205, 4, 3915) },
+    { MinLv = 40,  Quest = "BuggyQuest1",      Id = 2, Mob = "Brute",               Npc = CFrame.new(-1140, 4, 3827),   MobPos = CFrame.new(-1145, 15, 4300) },
 
-    local title = Instance.new("TextLabel")
-    title.Size = UDim2.new(1, 0, 0, 30)
-    title.BackgroundColor3 = Color3.fromRGB(24, 16, 36)
-    title.BorderSizePixel = 0
-    title.Font = Enum.Font.SourceSansBold
-    title.TextSize = 14
-    title.TextColor3 = Color3.fromRGB(205, 160, 255)
-    title.Text = "THONG TIN TAI KHOAN (SEA 1 -> SEA 2)"
-    title.Parent = panel
+    -- Desert
+    { MinLv = 60,  Quest = "DesertQuest",      Id = 1, Mob = "Desert Bandit",       Npc = CFrame.new(894, 6, 4392),     MobPos = CFrame.new(932, 6, 4480) },
+    { MinLv = 75,  Quest = "DesertQuest",      Id = 2, Mob = "Desert Officer",      Npc = CFrame.new(894, 6, 4392),     MobPos = CFrame.new(1570, 10, 4370) },
 
-    local function makeRow(yOffset, color)
-        local lbl = Instance.new("TextLabel")
-        lbl.Position = UDim2.new(0, 10, 0, yOffset)
-        lbl.Size = UDim2.new(1, -20, 0, 22)
-        lbl.BackgroundTransparency = 1
-        lbl.Font = Enum.Font.SourceSansSemibold
-        lbl.TextSize = 13
-        lbl.TextXAlignment = Enum.TextXAlignment.Left
-        lbl.TextTruncate = Enum.TextTruncate.AtEnd
-        lbl.TextColor3 = color
-        lbl.Parent = panel
-        return lbl
-    end
+    -- Frozen Village
+    { MinLv = 90,  Quest = "SnowQuest",        Id = 1, Mob = "Snow Bandit",         Npc = CFrame.new(1385, 87, -1298),  MobPos = CFrame.new(1287, 105, -1442) },
+    { MinLv = 100, Quest = "SnowQuest",        Id = 2, Mob = "Snowman",             Npc = CFrame.new(1385, 87, -1298),  MobPos = CFrame.new(1200, 105, -1442) },
 
-    local lUser  = makeRow(36,  Color3.fromRGB(255, 255, 255))
-    local lLv    = makeRow(58,  Color3.fromRGB(130, 235, 160))
-    local lBeli  = makeRow(80,  Color3.fromRGB(250, 215, 100))
-    local lFrag  = makeRow(102, Color3.fromRGB(200, 130, 255))
-    local lFruit = makeRow(124, Color3.fromRGB(255, 145, 120))
-    local lErr   = makeRow(146, Color3.fromRGB(255, 95, 95))
+    -- Marine Fortress
+    { MinLv = 120, Quest = "MarineQuest2",     Id = 1, Mob = "Chief Petty Officer", Npc = CFrame.new(-5039, 28, 4324),  MobPos = CFrame.new(-4882, 22, 4257) },
 
-    local itemHdr = makeRow(170, Color3.fromRGB(140, 205, 255))
-    itemHdr.Font = Enum.Font.SourceSansBold
-    itemHdr.Text = "Item dang co:"
+    -- Skylands
+    { MinLv = 150, Quest = "SkyQuest",         Id = 1, Mob = "Sky Bandit",          Npc = CFrame.new(-4839, 717, -2622),MobPos = CFrame.new(-4972, 718, -2871) },
+    { MinLv = 175, Quest = "SkyQuest",         Id = 2, Mob = "Dark Master",         Npc = CFrame.new(-4839, 717, -2622),MobPos = CFrame.new(-5250, 390, -2270) },
 
-    local box = Instance.new("ScrollingFrame")
-    box.Position = UDim2.new(0, 10, 0, 194)
-    box.Size = UDim2.new(1, -20, 1, -204)
-    box.BackgroundColor3 = Color3.fromRGB(18, 14, 26)
-    box.BorderSizePixel = 1
-    box.BorderColor3 = Color3.fromRGB(60, 40, 90)
-    box.ScrollBarThickness = 4
-    box.AutomaticCanvasSize = Enum.AutomaticSize.Y
-    box.CanvasSize = UDim2.new(0, 0, 0, 0)
-    box.Parent = panel
+    -- Prison
+    { MinLv = 190, Quest = "PrisonerQuest",    Id = 1, Mob = "Prisoner",            Npc = CFrame.new(530, 1, 474),      MobPos = CFrame.new(480, 1, 580) },
+    { MinLv = 210, Quest = "PrisonerQuest",    Id = 2, Mob = "Dangerous Prisoner",  Npc = CFrame.new(530, 1, 474),      MobPos = CFrame.new(560, 1, 650) },
+    { MinLv = 225, Quest = "ImpelQuest",       Id = 1, Mob = "Ruthless Prisoner",   Npc = CFrame.new(5190, 2, 886),    MobPos = CFrame.new(5290, 2, 950) },
 
-    local itemText = Instance.new("TextLabel")
-    itemText.Position = UDim2.new(0, 6, 0, 4)
-    itemText.Size = UDim2.new(1, -12, 0, 0)
-    itemText.AutomaticSize = Enum.AutomaticSize.Y
-    itemText.BackgroundTransparency = 1
-    itemText.Font = Enum.Font.SourceSans
-    itemText.TextSize = 13
-    itemText.TextColor3 = Color3.fromRGB(225, 225, 235)
-    itemText.TextXAlignment = Enum.TextXAlignment.Left
-    itemText.TextYAlignment = Enum.TextYAlignment.Top
-    itemText.TextWrapped = true
-    itemText.Text = "Dang tai..."
-    itemText.Parent = box
+    -- Colosseum
+    { MinLv = 250, Quest = "ColosseumQuest",   Id = 1, Mob = "Toga Warrior",        Npc = CFrame.new(-1580, 7, -2982),  MobPos = CFrame.new(-1812, 50, -2743) },
+    { MinLv = 275, Quest = "ColosseumQuest",   Id = 2, Mob = "Gladiator",           Npc = CFrame.new(-1580, 7, -2982),  MobPos = CFrame.new(-1420, 15, -2850) },
 
-    topBar.MouseButton1Click:Connect(function()
-        panel.Visible = not panel.Visible
-    end)
+    -- Magma Village
+    { MinLv = 300, Quest = "MagmaQuest",       Id = 1, Mob = "Military Soldier",    Npc = CFrame.new(-5313, 12, 8515),  MobPos = CFrame.new(-5412, 11, 8522) },
+    { MinLv = 325, Quest = "MagmaQuest",       Id = 2, Mob = "Military Spy",        Npc = CFrame.new(-5313, 12, 8515),  MobPos = CFrame.new(-5800, 80, 8750) },
 
-    return {
-        TopBar = topBar, Panel = panel,
-        User = lUser, Lv = lLv, Beli = lBeli, Frag = lFrag, Fruit = lFruit, Err = lErr, Items = itemText,
-    }
-end
+    -- Underwater City
+    { MinLv = 375, Quest = "FishmanQuest",     Id = 1, Mob = "Fishman Warrior",     Npc = CFrame.new(61122, 18, 1569),  MobPos = CFrame.new(60840, 18, 1512) },
+    { MinLv = 400, Quest = "FishmanQuest",     Id = 2, Mob = "Fishman Commando",    Npc = CFrame.new(61122, 18, 1569),  MobPos = CFrame.new(61860, 55, 1600) },
 
-local UI = CreateUI()
+    -- Upper Skylands
+    { MinLv = 450, Quest = "SkyExp1Quest",     Id = 1, Mob = "God's Guard",         Npc = CFrame.new(-4721, 845, -1954),MobPos = CFrame.new(-4702, 845, -1902) },
+    { MinLv = 475, Quest = "SkyExp1Quest",     Id = 2, Mob = "Shanda",              Npc = CFrame.new(-4721, 845, -1954),MobPos = CFrame.new(-7678, 5566, -4972) },
 
-local function GetCommF()
+    -- Sky Quest Giver 2
+    { MinLv = 525, Quest = "SkyExp2Quest",     Id = 1, Mob = "Royal Squad",         Npc = CFrame.new(-7906, 5635, -1413),MobPos = CFrame.new(-7620, 5635, -1460) },
+    { MinLv = 550, Quest = "SkyExp2Quest",     Id = 2, Mob = "Royal Soldier",       Npc = CFrame.new(-7906, 5635, -1413),MobPos = CFrame.new(-7830, 5605, -1750) },
+
+    -- Fountain City
+    { MinLv = 625, Quest = "FountainQuest",    Id = 1, Mob = "Galley Pirate",       Npc = CFrame.new(5256, 38, 4050),   MobPos = CFrame.new(5580, 38, 3980) },
+    { MinLv = 650, Quest = "FountainQuest",    Id = 2, Mob = "Galley Captain",      Npc = CFrame.new(5256, 38, 4050),   MobPos = CFrame.new(5660, 48, 4020) },
+}
+
+local function GetComm()
     local remotes = ReplicatedStorage:FindFirstChild("Remotes")
     return remotes and remotes:FindFirstChild("CommF_")
 end
 
-local function HideGameNotifications()
-    local pg = LocalPlayer:FindFirstChild("PlayerGui")
-    if not pg then return end
-    for _, name in ipairs({ "Notifications", "ToastGui", "AnnouncementGui" }) do
-        local g = pg:FindFirstChild(name)
-        if g then
-            if g:IsA("ScreenGui") then g.Enabled = false end
-            if g:IsA("GuiObject") then g.Visible = false end
-        end
-    end
-    local main = pg:FindFirstChild("Main")
-    if main then
-        for _, child in ipairs(main:GetChildren()) do
-            local n = child.Name:lower()
-            if n:find("notif") or n:find("toast") or n:find("levelup") or n:find("banner") then
-                if child:IsA("GuiObject") then child.Visible = false end
-            end
-        end
-    end
+local function GetLevel()
+    local data = LocalPlayer:FindFirstChild("Data")
+    local lv = data and data:FindFirstChild("Level")
+    return lv and lv.Value or 0
 end
 
-local function UltraFixLag()
-    task.spawn(function()
+local function GetBeli()
+    local data = LocalPlayer:FindFirstChild("Data")
+    local beli = data and data:FindFirstChild("Beli")
+    return beli and beli.Value or 0
+end
+
+-- Top-bar status monitor
+local StatusLabel
+local function CreateStatusUI()
+    local pg = LocalPlayer:WaitForChild("PlayerGui")
+    local old = pg:FindFirstChild("Sea1KaitunBar")
+    if old then old:Destroy() end
+
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "Sea1KaitunBar"
+    gui.ResetOnSpawn = false
+    gui.Parent = pg
+
+    local bar = Instance.new("TextLabel")
+    bar.Size = UDim2.new(0.92, 0, 0, 26)
+    bar.Position = UDim2.new(0.04, 0, 0, 4)
+    bar.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
+    bar.BackgroundTransparency = 0.15
+    bar.TextColor3 = Color3.fromRGB(235, 245, 255)
+    bar.Font = Enum.Font.GothamBold
+    bar.TextSize = 12
+    bar.TextXAlignment = Enum.TextXAlignment.Left
+    bar.Parent = gui
+
+    local pad = Instance.new("UIPadding")
+    pad.PaddingLeft = UDim.new(0, 10)
+    pad.Parent = bar
+
+    StatusLabel = bar
+end
+
+local function UpdateUI()
+    if not StatusLabel then return end
+    StatusLabel.Text = string.format(
+        "Lv:%d | Beli:%d | %s | Log:%s",
+        GetLevel(),
+        GetBeli(),
+        State.Status,
+        State.LastErr
+    )
+end
+
+-- Deep lag fix & notification hiding
+local function ApplyOptimization()
+    if Config.HideNotifications then
         pcall(function()
-            local lighting = game:GetService("Lighting")
-            lighting.GlobalShadows = false
-            lighting.FogEnd = 9e9
-            lighting.Brightness = 0
-            for _, eff in ipairs(lighting:GetChildren()) do
-                if eff:IsA("PostEffect") or eff:IsA("Atmosphere") then
-                    eff.Enabled = false
-                end
-            end
-
-            local terrain = Workspace:FindFirstChildOfClass("Terrain")
-            if terrain then
-                terrain.WaterWaveSize = 0
-                terrain.WaterWaveSpeed = 0
-                terrain.WaterReflectance = 0
-                terrain.WaterTransparency = 1
-            end
-
-            local function cleanPart(obj)
-                if obj:IsA("BasePart") then
-                    obj.Material = Enum.Material.SmoothPlastic
-                    obj.CastShadow = false
-                    local n = obj.Name:lower()
-                    if n:find("tree") or n:find("leaf") or n:find("bush") or n:find("grass") or n:find("flower") or n:find("rock") or n:find("foliage") or n:find("vine") then
-                        obj.Transparency = 1
-                        obj.CanCollide = false
-                    end
-                elseif obj:IsA("Decal") or obj:IsA("Texture") then
-                    obj:Destroy()
-                elseif obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Explosion") or obj:IsA("Sparkles") or obj:IsA("Fire") or obj:IsA("Smoke") then
-                    obj.Enabled = false
-                end
-            end
-
-            local map = Workspace:FindFirstChild("Map")
-            if map then
-                for _, obj in ipairs(map:GetDescendants()) do
-                    cleanPart(obj)
-                end
-            end
-
-            for _, v in ipairs(Workspace:GetDescendants()) do
-                if v:IsA("ParticleEmitter") or v:IsA("Trail") or v:IsA("Explosion") or v:IsA("Sparkles") or v:IsA("Fire") or v:IsA("Smoke") then
-                    v.Enabled = false
-                end
-            end
-            HideGameNotifications()
+            local pg = LocalPlayer:FindFirstChild("PlayerGui")
+            local main = pg and pg:FindFirstChild("Main")
+            local notif = main and main:FindFirstChild("Notifications")
+            if notif then notif.Visible = false end
         end)
+    end
+    if not Config.DeepLagFix then return end
+
+    pcall(function()
+        local lighting = game:GetService("Lighting")
+        lighting.GlobalShadows = false
+        lighting.FogEnd = 1e9
+        for _, v in ipairs(lighting:GetChildren()) do
+            if v:IsA("PostEffect") or v:IsA("Atmosphere") then
+                v:Destroy()
+            end
+        end
+    end)
+
+    pcall(function()
+        for _, obj in ipairs(Workspace:GetDescendants()) do
+            if obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") then
+                obj.Enabled = false
+            elseif obj:IsA("Decal") or obj:IsA("Texture") then
+                obj:Destroy()
+            end
+        end
     end)
 end
 
-local function EnsureTeam()
-    local comm = GetCommF()
-    if comm and (not LocalPlayer.Team or LocalPlayer.Team.Name == "Neutral") then
-        local ok, err = pcall(function() comm:InvokeServer("SetTeam", Config.Team) end)
-        if not ok then State.LastErr = "Team: " .. tostring(err) end
-    end
-end
+-- Anti-AFK
+LocalPlayer.Idled:Connect(function()
+    VirtualUser:CaptureController()
+    VirtualUser:ClickButton2(Vector2.new())
+end)
 
+-- Movement (single source of truth)
 local function StopTween()
     if State.CurrentTween then
-        State.CurrentTween:Cancel()
+        pcall(function() State.CurrentTween:Cancel() end)
         State.CurrentTween = nil
     end
 end
 
-local function MoveTo(cf)
-    local char = LocalPlayer.Character
-    local hrp = char and char:FindFirstChild("HumanoidRootPart")
-    if not hrp then return end
-
+local function EnsureAnchor(hrp)
     local bv = hrp:FindFirstChild("Sea1BV")
     if not bv then
         bv = Instance.new("BodyVelocity")
@@ -340,11 +253,21 @@ local function MoveTo(cf)
         bv.Velocity = Vector3.zero
         bv.Parent = hrp
     end
+    return bv
+end
 
+local function MoveTo(cf)
+    local char = LocalPlayer.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+
+    local bv = EnsureAnchor(hrp)
     local dist = (hrp.Position - cf.Position).Magnitude
+
     if dist < 10 then
         StopTween()
         hrp.CFrame = cf
+        bv.Velocity = Vector3.zero
         hrp.AssemblyLinearVelocity = Vector3.zero
         return
     end
@@ -361,101 +284,29 @@ local function MoveTo(cf)
     State.CurrentTween:Play()
 end
 
+-- Combat helpers
 local function EquipBestMelee()
     local char = LocalPlayer.Character
-    local hum = char and char:FindFirstChildOfClass("Humanoid")
-    if not hum then return end
-    local cur = char:FindFirstChildOfClass("Tool")
-    if cur and cur.ToolTip == "Melee" then return end
-    for _, tool in ipairs(LocalPlayer.Backpack:GetChildren()) do
+    local bp = LocalPlayer:FindFirstChild("Backpack")
+    if not char or not bp then return nil end
+
+    local equipped = char:FindFirstChildOfClass("Tool")
+    if equipped and equipped.ToolTip == "Melee" then
+        return equipped
+    end
+
+    for _, tool in ipairs(bp:GetChildren()) do
         if tool:IsA("Tool") and tool.ToolTip == "Melee" then
-            hum:EquipTool(tool)
-            break
+            tool.Parent = char
+            return tool
         end
     end
-end
-
-local function HasTool(name)
-    if LocalPlayer.Backpack:FindFirstChild(name) then return true end
-    return LocalPlayer.Character and LocalPlayer.Character:FindFirstChild(name) ~= nil
-end
-
-local function CollectOwnedItems()
-    local seen, list = {}, {}
-    local function scan(container)
-        if not container then return end
-        for _, obj in ipairs(container:GetChildren()) do
-            if obj:IsA("Tool") and not seen[obj.Name] then
-                seen[obj.Name] = true
-                local tag = (obj.ToolTip and obj.ToolTip ~= "") and (" [" .. obj.ToolTip .. "]") or ""
-                table.insert(list, "- " .. obj.Name .. tag)
-            end
-        end
-    end
-    scan(LocalPlayer.Character)
-    scan(LocalPlayer:FindFirstChild("Backpack"))
-    table.sort(list)
-    return #list > 0 and table.concat(list, "\n") or "- Chua co item"
-end
-
-local function GetQuestEntry(level)
-    local chosen = Sea1Quests[1]
-    for _, entry in ipairs(Sea1Quests) do
-        if level >= entry.MinLv then chosen = entry else break end
-    end
-    return chosen
-end
-
-local function HasActiveQuest(expectedMob)
-    local pg = LocalPlayer:FindFirstChild("PlayerGui")
-    if not pg then return false end
-
-    local main = pg:FindFirstChild("Main")
-    local q = main and main:FindFirstChild("Quest")
-    if q and q.Visible then return true end
-
-    for _, gui in ipairs(pg:GetChildren()) do
-        for _, obj in ipairs(gui:GetDescendants()) do
-            if obj:IsA("TextLabel") and obj.Visible and obj.Text ~= "" then
-                local txt = obj.Text
-                if txt:find("Defeat ") and (not expectedMob or txt:find(expectedMob)) then
-                    return true
-                end
-            end
-        end
-    end
-    return false
-end
-
-local function StepAutoStats()
-    if not Config.AutoStatEnabled then return end
-    if tick() - State.LastStatCall < Config.StatInterval then return end
-    local data = LocalPlayer:FindFirstChild("Data")
-    local points = data and data:FindFirstChild("Points")
-    if not points or points.Value <= 0 then return end
-
-    local comm = GetCommF()
-    if not comm then return end
-    State.LastStatCall = tick()
-
-    local stat
-    if State.MeleeStreak < Config.StatMeleeRatio then
-        stat = "Melee"
-        State.MeleeStreak += 1
-    else
-        stat = "Defense"
-        State.MeleeStreak = 0
-    end
-
-    local addAmt = math.min(points.Value, 10)
-    pcall(function()
-        comm:InvokeServer("AddPoint", stat, addAmt)
-    end)
+    return equipped
 end
 
 local function BringMobsAround(mobName, centerPos)
     if not Config.BringEnabled then return end
-    if tick() - State.LastBringCall < Config.BringInterval then return end
+    if tick() - State.LastBringCall < 0.5 then return end
     State.LastBringCall = tick()
 
     local enemies = Workspace:FindFirstChild("Enemies")
@@ -480,303 +331,334 @@ local function BringMobsAround(mobName, centerPos)
     end
 end
 
-local function StepCodes()
-    if State.CodesDone or #Config.Codes == 0 then return end
-    State.CodesDone = true
-    local comm = GetCommF()
-    local redeem = ReplicatedStorage:FindFirstChild("Remotes") and ReplicatedStorage.Remotes:FindFirstChild("Redeem")
-    State.Status = "Dang nhap code..."
-    for _, code in ipairs(Config.Codes) do
-        local ok = false
-        if redeem then
-            ok = pcall(function() redeem:InvokeServer(code) end)
+local function FastAttack(target)
+    if tick() - State.LastAttackCall < Config.AttackInterval then return end
+    State.LastAttackCall = tick()
+
+    local tool = EquipBestMelee()
+    if not tool then return end
+
+    pcall(function() tool:Activate() end)
+
+    local net = ReplicatedStorage:FindFirstChild("Modules") and ReplicatedStorage.Modules:FindFirstChild("Net")
+    if net and target then
+        local mhrp = target:FindFirstChild("HumanoidRootPart")
+        if mhrp then
+            local regAtk = net:FindFirstChild("RE/RegisterAttack")
+            local regHit = net:FindFirstChild("RE/RegisterHit")
+            if regAtk and regHit then
+                pcall(function()
+                    regAtk:FireServer(0)
+                    regHit:FireServer(mhrp, { { target, mhrp } })
+                end)
+            end
         end
-        if not ok and comm then
-            pcall(function() comm:InvokeServer("RedeemCode", code) end)
-        end
-        task.wait(0.35)
     end
 end
 
-local function StepAbilities()
-    if tick() - State.LastAbilityCheck < 12 then return end
-    State.LastAbilityCheck = tick()
-    local comm = GetCommF()
-    local data = LocalPlayer:FindFirstChild("Data")
-    local beli = data and data:FindFirstChild("Beli") and data.Beli.Value or 0
-    local char = LocalPlayer.Character
-    if not comm or not char then return end
-    for _, ab in ipairs(Config.Abilities) do
-        if beli >= ab.Cost and not char:FindFirstChild(ab.Flag) then
-            pcall(function() comm:InvokeServer("BuyHaki", ab.RemoteArg) end)
-            task.wait(0.3)
+local function FindNearestMob(mobName, refPos)
+    local enemies = Workspace:FindFirstChild("Enemies")
+    if not enemies then return nil end
+
+    local best, bestDist = nil, math.huge
+    for _, mob in ipairs(enemies:GetChildren()) do
+        if mob.Name == mobName then
+            local mhrp = mob:FindFirstChild("HumanoidRootPart")
+            local mhum = mob:FindFirstChildOfClass("Humanoid")
+            if mhrp and mhum and mhum.Health > 0 then
+                local d = (mhrp.Position - refPos).Magnitude
+                if d < bestDist then
+                    best = mob
+                    bestDist = d
+                end
+            end
         end
     end
-    pcall(function() comm:InvokeServer("Buso") end)
+    return best
 end
 
-local function StepShopAndKen()
-    if tick() - State.LastShopCheck < 15 then return end
-    State.LastShopCheck = tick()
-    local comm = GetCommF()
-    local data = LocalPlayer:FindFirstChild("Data")
-    if not comm or not data then return end
-    local level = data.Level.Value
-    local beli = data.Beli.Value
-    if not State.KenBought and level >= Config.KenMinLevel and beli >= 750000 then
-        if (not Config.PreferKenBeforeFishman) or HasTool("Fishman Karate") or beli >= 1500000 then
-            pcall(function() comm:InvokeServer("KenTalk", "Buy") end)
-            State.KenBought = true
-            return
+-- Quest detection (multi-layer + cache)
+local function HasActiveQuest(expectedMob)
+    local pg = LocalPlayer:FindFirstChild("PlayerGui")
+    if pg then
+        local main = pg:FindFirstChild("Main")
+        local qFrame = main and main:FindFirstChild("Quest")
+        if qFrame and qFrame.Visible then
+            return true
+        end
+
+        for _, gui in ipairs(pg:GetChildren()) do
+            if gui:IsA("ScreenGui") and gui.Enabled then
+                for _, obj in ipairs(gui:GetDescendants()) do
+                    if obj:IsA("TextLabel") and obj.Visible and obj.Text ~= "" then
+                        local txt = obj.Text:lower()
+                        local hasMob = (not expectedMob) or txt:find(expectedMob:lower(), 1, true)
+                        local hasCounter = txt:match("%(%d+%s*/%s*%d+%)") ~= nil
+                        if (txt:find("defeat", 1, true) or txt:find("eliminate", 1, true) or hasCounter) and hasMob then
+                            return true
+                        end
+                    end
+                end
+            end
         end
     end
-    for _, m in ipairs(Config.Melees) do
-        if not HasTool(m.Name) and beli >= m.Cost then
-            pcall(function() comm:InvokeServer(m.Remote) end)
+
+    if QuestCache.Mob == expectedMob and (tick() - QuestCache.AcceptedAt) < 120 then
+        return true
+    end
+    return false
+end
+
+local function GetQuestForLevel(lv)
+    local chosen = Sea1Quests[1]
+    for _, q in ipairs(Sea1Quests) do
+        if lv >= q.MinLv then
+            chosen = q
+        else
             break
         end
     end
+    return chosen
 end
 
-local function StepTravelSea2()
-    if not Config.TravelToSea2On700 or game.PlaceId == Config.Sea2PlaceId then return false end
-    local data = LocalPlayer:FindFirstChild("Data")
-    local level = data and data:FindFirstChild("Level") and data.Level.Value or 0
-    if level < 700 then return false end
+-- Priority gates
+local function EnsureTeam()
+    if LocalPlayer.Team and LocalPlayer.Team.Name == Config.Team then
+        return true
+    end
+    State.Status = "Chon team: " .. Config.Team
+    local comm = GetComm()
+    if comm then
+        pcall(function() comm:InvokeServer("SetTeam", Config.Team) end)
+    end
+    return false
+end
 
-    local comm = GetCommF()
-    local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-    if not comm or not hrp then return false end
+local function StepAutoStats()
+    if tick() - State.LastStatCall < Config.StatInterval then return end
+    State.LastStatCall = tick()
 
-    local ok, p = pcall(function() return comm:InvokeServer("DressrosaQuestProgress") end)
-    if ok and type(p) == "table" and p.KilledIceBoss then
-        State.Status = "Xong NV -> Sang Sea 2"
+    local comm = GetComm()
+    if not comm then return end
+
+    local cycle = Config.StatRatioMelee + Config.StatRatioDefense
+    local pos = (math.floor(tick() / Config.StatInterval) % cycle)
+    local stat = (pos < Config.StatRatioMelee) and "Melee" or "Defense"
+    pcall(function() comm:InvokeServer("AddPoint", stat, 1) end)
+end
+
+local function StepAbilities()
+    if tick() - State.LastAbilityCall < 8 then return end
+    State.LastAbilityCall = tick()
+    local comm = GetComm()
+    if not comm then return end
+
+    for _, skill in ipairs({ "Geppo", "Buso", "Soru" }) do
+        pcall(function() comm:InvokeServer("BuyHaki", skill) end)
+    end
+end
+
+local function StepShopAndKen()
+    if tick() - State.LastShopCall < 10 then return end
+    State.LastShopCall = tick()
+    local comm = GetComm()
+    if not comm then return end
+
+    local beli = GetBeli()
+    if beli >= 750000 then
+        pcall(function() comm:InvokeServer("KenTalk", "Buy") end)
+    end
+    if beli >= 2500000 then
+        pcall(function() comm:InvokeServer("BuyFishmanKarate") end)
+    elseif beli >= 750000 then
+        pcall(function() comm:InvokeServer("BuyElectricClaw") end)
+        pcall(function() comm:InvokeServer("BuyElectric") end)
+    elseif beli >= 150000 then
+        pcall(function() comm:InvokeServer("BuyBlackLeg") end)
+    end
+end
+
+local function HasSaber()
+    local bp = LocalPlayer:FindFirstChild("Backpack")
+    local char = LocalPlayer.Character
+    if (bp and bp:FindFirstChild("Saber")) or (char and char:FindFirstChild("Saber")) then
+        return true
+    end
+    return false
+end
+
+local function StepSaber()
+    if GetLevel() < Config.SaberMinLevel or HasSaber() then return false end
+    if State.SaberTries >= State.SaberMaxTries then return false end
+
+    local boss = FindNearestMob("Saber Expert", LocalPlayer.Character and LocalPlayer.Character:GetPivot().Position or Vector3.zero)
+    if not boss then
+        MoveTo(CFrame.new(-1458, 30, -5040))
+        State.Status = "Cho Saber Expert..."
+        return true
+    end
+
+    local char = LocalPlayer.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    local mhrp = boss:FindFirstChild("HumanoidRootPart")
+    if hrp and mhrp then
         StopTween()
-        if tick() - State.LastTravelCall > 8 then
-            State.LastTravelCall = tick()
-            pcall(function() comm:InvokeServer("TravelDressrosa") end)
-        end
-        return true
-    end
-    if ok and type(p) == "table" and not p.TalkedDetective then
-        State.Status = "NV Sea 2: Detective"
-        local cf = CFrame.new(4850, 5.6, 718)
-        if (hrp.Position - cf.Position).Magnitude > 14 then MoveTo(cf) else
-            StopTween()
-            if tick() - State.LastTravelCall > 2 then
-                State.LastTravelCall = tick()
-                pcall(function() comm:InvokeServer("DressrosaQuestProgress", "Detective") end)
-            end
-        end
-        return true
-    end
-    if ok and type(p) == "table" and not p.UsedKey then
-        State.Status = "NV Sea 2: Mo cua"
-        local cf = CFrame.new(1347, 37, -1325)
-        if (hrp.Position - cf.Position).Magnitude > 14 then MoveTo(cf) else
-            StopTween()
-            if tick() - State.LastTravelCall > 2 then
-                State.LastTravelCall = tick()
-                pcall(function() comm:InvokeServer("DressrosaQuestProgress", "UseKey") end)
-            end
-        end
-        return true
-    end
-
-    local boss = Workspace:FindFirstChild("Enemies") and Workspace.Enemies:FindFirstChild("Ice Admiral")
-    if boss and boss:FindFirstChild("HumanoidRootPart") and boss:FindFirstChildOfClass("Humanoid") and boss.Humanoid.Health > 0 then
-        State.Status = "NV Sea 2: Ice Admiral"
-        StopTween()
-        EquipBestMelee()
-        hrp.CFrame = boss.HumanoidRootPart.CFrame * CFrame.new(0, Config.FarmHeight, 0) * CFrame.Angles(math.rad(-90), 0, 0)
+        State.Status = "Danh Saber Expert"
+        local desired = CFrame.new(mhrp.Position + Vector3.new(0, Config.FarmHeight, 0)) * CFrame.Angles(math.rad(-90), 0, 0)
+        hrp.CFrame = hrp.CFrame:Lerp(desired, 0.65)
         hrp.AssemblyLinearVelocity = Vector3.zero
-    else
-        State.Status = "NV Sea 2: Cho Boss"
-        MoveTo(CFrame.new(1347, 37, -1325))
+        FastAttack(boss)
+        State.SaberTries += 1
     end
     return true
 end
 
-local function StepSaber()
-    if State.SaberDone or HasTool("Saber") then State.SaberDone = true return false end
-    local data = LocalPlayer:FindFirstChild("Data")
-    local level = data and data:FindFirstChild("Level") and data.Level.Value or 0
-    if level < Config.SaberMinLevel or State.SaberRetries >= 15 then return false end
-    local comm = GetCommF()
+local function StepTravelSea2()
+    if GetLevel() < Config.Sea2MinLevel then return false end
+    local comm = GetComm()
     if not comm then return false end
 
-    State.Status = "Lam Saber"
-    local ok = pcall(function() comm:InvokeServer("ProHolder") end)
-    local boss = Workspace:FindFirstChild("Enemies") and Workspace.Enemies:FindFirstChild("Saber Expert")
-    if boss and boss:FindFirstChild("HumanoidRootPart") and boss:FindFirstChildOfClass("Humanoid") and boss.Humanoid.Health > 0 then
-        EquipBestMelee()
-        MoveTo(boss.HumanoidRootPart.CFrame * CFrame.new(0, Config.FarmHeight, 0) * CFrame.Angles(math.rad(-90), 0, 0))
+    State.Status = "Qua Sea 2..."
+    if State.Sea2Step == 0 then
+        pcall(function() comm:InvokeServer("DressrosaQuestNpc", "Check") end)
+        pcall(function() comm:InvokeServer("DressrosaQuestNpc", "Progress") end)
+        State.Sea2Step = 1
+    end
+    local ice = FindNearestMob("Ice Admiral", LocalPlayer.Character and LocalPlayer.Character:GetPivot().Position or Vector3.zero)
+    if ice then
+        local char = LocalPlayer.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        local mhrp = ice:FindFirstChild("HumanoidRootPart")
+        if hrp and mhrp then
+            StopTween()
+            local desired = CFrame.new(mhrp.Position + Vector3.new(0, Config.FarmHeight, 0)) * CFrame.Angles(math.rad(-90), 0, 0)
+            hrp.CFrame = hrp.CFrame:Lerp(desired, 0.65)
+            FastAttack(ice)
+        end
         return true
     end
-    if not ok then State.SaberRetries += 1 end
-    return false
+    pcall(function() comm:InvokeServer("TravelDressrosa") end)
+    return true
 end
 
+local function RedeemAllCodes()
+    if not Config.AutoCodes or State.CodesDone then return end
+    State.CodesDone = true
+    local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+    local codeRemote = remotes and remotes:FindFirstChild("RedeemCode")
+    if not codeRemote then return end
+
+    task.spawn(function()
+        for _, code in ipairs(RedeemCodes) do
+            pcall(function() codeRemote:InvokeServer(code) end)
+            task.wait(0.25)
+        end
+    end)
+end
+
+-- Main farming loop
 local function StepFarmQuest()
-    local data = LocalPlayer:FindFirstChild("Data")
-    local level = data and data:FindFirstChild("Level") and data.Level.Value or 1
-    local q = GetQuestEntry(level)
-    local comm = GetCommF()
-    local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-    if not hrp then
-        State.Status = "Cho Character..."
-        return
+    local char = LocalPlayer.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if not hrp or not hum or hum.Health <= 0 then return end
+
+    local q = GetQuestForLevel(GetLevel())
+    if QuestCache.Mob and QuestCache.Mob ~= q.Mob then
+        QuestCache.Mob = nil
+        QuestCache.FailCount = 0
     end
 
-    EquipBestMelee()
-
+    local comm = GetComm()
     if not HasActiveQuest(q.Mob) then
         State.Status = "Nhan Quest: " .. q.Mob
-        if (hrp.Position - q.Npc.Position).Magnitude > 14 then
+        local distNpc = (hrp.Position - q.Npc.Position).Magnitude
+        if distNpc > 22 then
             MoveTo(q.Npc)
         else
             StopTween()
-            if comm and tick() - State.LastQuestCall > 1.5 then
+            local bv = EnsureAnchor(hrp)
+            bv.Velocity = Vector3.zero
+            hrp.AssemblyLinearVelocity = Vector3.zero
+
+            if comm and tick() - State.LastQuestCall > 1.8 then
                 State.LastQuestCall = tick()
-                local ok, err = pcall(function() comm:InvokeServer("StartQuest", q.Quest, q.Id) end)
-                if not ok then State.LastErr = "Quest: " .. tostring(err) end
+                local tryId = (QuestCache.FailCount % 2 == 1) and 2 or q.Id
+                local ok, res = pcall(function()
+                    return comm:InvokeServer("StartQuest", q.Quest, tryId)
+                end)
+                if ok then
+                    QuestCache.Name = q.Quest
+                    QuestCache.Mob = q.Mob
+                    QuestCache.AcceptedAt = tick()
+                    State.LastErr = "QuestOK:" .. q.Quest .. "#" .. tostring(tryId)
+                else
+                    QuestCache.FailCount += 1
+                    State.LastErr = "QuestErr:" .. tostring(res)
+                end
             end
         end
         return
     end
 
-    local target
-    local enemies = Workspace:FindFirstChild("Enemies")
-    if enemies then
-        for _, mob in ipairs(enemies:GetChildren()) do
-            local mhrp = mob:FindFirstChild("HumanoidRootPart")
-            local mhum = mob:FindFirstChildOfClass("Humanoid")
-            if mob.Name == q.Mob and mhrp and mhum and mhum.Health > 0 then
-                target = mob
-                break
-            end
-        end
+    local target = FindNearestMob(q.Mob, hrp.Position)
+    if not target then
+        State.Status = "Bay toi: " .. q.Mob
+        MoveTo(q.MobPos + Vector3.new(0, Config.FarmHeight, 0))
+        return
     end
 
-    if target then
-        StopTween()
-        State.Status = "Farm: " .. q.Mob
-        local mhrp = target.HumanoidRootPart
-        local anchor = mhrp.Position
-        BringMobsAround(q.Mob, anchor)
-        local desired = CFrame.new(anchor + Vector3.new(0, Config.FarmHeight, 0)) * CFrame.Angles(math.rad(-90), 0, 0)
-        if (hrp.Position - desired.Position).Magnitude > 1.2 then
-            hrp.CFrame = hrp.CFrame:Lerp(desired, 0.65)
-        else
-            hrp.CFrame = desired
-        end
-        hrp.AssemblyLinearVelocity = Vector3.zero
+    local mhrp = target:FindFirstChild("HumanoidRootPart")
+    if not mhrp then return end
+
+    StopTween()
+    State.Status = "Farm: " .. q.Mob
+    BringMobsAround(q.Mob, mhrp.Position)
+
+    local bv = EnsureAnchor(hrp)
+    bv.Velocity = Vector3.zero
+    local desired = CFrame.new(mhrp.Position + Vector3.new(0, Config.FarmHeight, 0)) * CFrame.Angles(math.rad(-90), 0, 0)
+    if (hrp.Position - desired.Position).Magnitude > 1.2 then
+        hrp.CFrame = hrp.CFrame:Lerp(desired, 0.65)
     else
-        State.Status = "Bay toi: " .. q.Mob
-        MoveTo(q.MobPos * CFrame.new(0, Config.FarmHeight + 2, 0))
+        hrp.CFrame = desired
     end
+    hrp.AssemblyLinearVelocity = Vector3.zero
+
+    FastAttack(target)
 end
 
-RunService.Stepped:Connect(function()
-    local char = LocalPlayer.Character
-    if not char then return end
-    for _, p in ipairs(char:GetDescendants()) do
-        if p:IsA("BasePart") then p.CanCollide = false end
-    end
-end)
-
-LocalPlayer.Idled:Connect(function()
-    VirtualUser:Button2Down(Vector2.new(0, 0), Workspace.CurrentCamera.CFrame)
-    task.wait(0.4)
-    VirtualUser:Button2Up(Vector2.new(0, 0), Workspace.CurrentCamera.CFrame)
-end)
+-- Boot
+CreateStatusUI()
+ApplyOptimization()
+RedeemAllCodes()
 
 task.spawn(function()
-    local net = ReplicatedStorage:FindFirstChild("Modules") and ReplicatedStorage.Modules:FindFirstChild("Net")
-    local regAtk = net and net:FindFirstChild("RE/RegisterAttack")
-    local regHit = net and net:FindFirstChild("RE/RegisterHit")
-    while task.wait(Config.AttackInterval) do
-        pcall(function()
-            local char = LocalPlayer.Character
-            local hrp = char and char:FindFirstChild("HumanoidRootPart")
-            local tool = char and char:FindFirstChildOfClass("Tool")
-            if not hrp or not tool or (tool.ToolTip ~= "Melee" and tool.ToolTip ~= "Sword") then return end
-
-            local hits = {}
-            local enemies = Workspace:FindFirstChild("Enemies")
-            if enemies then
-                for _, mob in ipairs(enemies:GetChildren()) do
-                    local mhrp = mob:FindFirstChild("HumanoidRootPart")
-                    local mhum = mob:FindFirstChildOfClass("Humanoid")
-                    if mhrp and mhum and mhum.Health > 0 and (mhrp.Position - hrp.Position).Magnitude <= Config.AttackRange then
-                        table.insert(hits, mhrp)
-                    end
-                end
-            end
-
-            if #hits > 0 then
-                if regAtk and regHit then
-                    for _ = 1, Config.AttackBursts do
-                        regAtk:FireServer(0)
-                        regHit:FireServer(hits[1], hits)
-                    end
-                end
-                tool:Activate()
-            end
-        end)
-    end
-end)
-
-task.spawn(function()
-    while task.wait(0.8) do
-        pcall(function()
-            HideGameNotifications()
-            local arrow = UI.Panel.Visible and "^" or "v"
-            UI.TopBar.Text = string.format("%s (#%d) [%s]", State.Status, State.BrainTicks, arrow)
-            if not UI.Panel.Visible then return end
-            local data = LocalPlayer:FindFirstChild("Data")
-            local fruit = data and data:FindFirstChild("DevilFruit") and data.DevilFruit.Value or "None"
-            UI.User.Text  = "Tai khoan: " .. LocalPlayer.Name
-            UI.Lv.Text    = "Level: " .. tostring(data and data:FindFirstChild("Level") and data.Level.Value or 0)
-            UI.Beli.Text  = "Beli: " .. tostring(data and data:FindFirstChild("Beli") and data.Beli.Value or 0)
-            UI.Frag.Text  = "Fragments: " .. tostring(data and data:FindFirstChild("Fragments") and data.Fragments.Value or 0)
-            UI.Fruit.Text = "Fruit: " .. (fruit ~= "" and fruit or "None")
-            UI.Err.Text   = "Log: " .. (State.LastErr ~= "" and State.LastErr or "OK")
-            local itemsStr = CollectOwnedItems()
-            if itemsStr ~= State.LastItemsHash then
-                State.LastItemsHash = itemsStr
-                UI.Items.Text = itemsStr
-            end
-        end)
-    end
-end)
-
-UltraFixLag()
-task.spawn(function()
-    local data = LocalPlayer:WaitForChild("Data", 20)
-    if not data then
-        State.Status = "Khong thay Data"
-        return
-    end
-    EnsureTeam()
-    StepCodes()
-    while task.wait(0.08) do
-        State.BrainTicks += 1
+    while task.wait(0.1) do
         local ok, err = pcall(function()
-            EnsureTeam()
+            if not EnsureTeam() then
+                UpdateUI()
+                return
+            end
             StepAutoStats()
             StepAbilities()
             StepShopAndKen()
+
             if StepTravelSea2() then
-                -- dang lam nv qua sea 2
-            elseif StepSaber() then
-                -- dang lam saber
-            else
-                StepFarmQuest()
+                UpdateUI()
+                return
             end
+            if StepSaber() then
+                UpdateUI()
+                return
+            end
+
+            StepFarmQuest()
         end)
+
         if not ok then
             State.LastErr = tostring(err)
         end
+        UpdateUI()
     end
 end)
