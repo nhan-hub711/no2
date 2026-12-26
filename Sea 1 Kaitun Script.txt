@@ -1,4 +1,4 @@
--- Sea 1 Kaitun Script (Delta Optimized - Full Merged + Collapsible Rounded UI)
+-- Sea 1 Kaitun Script (Delta Optimized - Full Merged + Auto Aura + Quest Reset Fix)
 if not game:IsLoaded() then
     game.Loaded:Wait()
 end
@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 local VirtualUser = game:GetService("VirtualUser")
+local VirtualInputManager = game:GetService("VirtualInputManager")
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -28,6 +29,8 @@ local Config = {
     HideNotifications = true,
     DeepLagFix = true,
     AutoCodes = true,
+    AutoAura = true,
+    QuestCacheTTL = 12,
 }
 
 local State = {
@@ -39,6 +42,7 @@ local State = {
     LastStatCall = 0,
     LastAttackCall = 0,
     LastAbilityCall = 0,
+    LastAuraToggle = 0,
     LastShopCall = 0,
     SaberTries = 0,
     SaberMaxTries = 25,
@@ -52,6 +56,8 @@ local QuestCache = {
     Mob = nil,
     AcceptedAt = 0,
     FailCount = 0,
+    LastProgressText = "",
+    LastProgressAt = 0,
 }
 
 local RedeemCodes = {
@@ -144,6 +150,14 @@ local function FormatNum(n)
     return tostring(math.floor(n))
 end
 
+local function IsAuraActive()
+    local char = LocalPlayer.Character
+    if not char then return false end
+    return char:FindFirstChild("Buso") ~= nil
+        or char:FindFirstChild("AuraActive") ~= nil
+        or char:FindFirstChild("HasBuso") ~= nil
+end
+
 local function GetOwnedItemsSummary()
     local found = {}
     local seen = {}
@@ -172,8 +186,8 @@ local function GetOwnedItemsSummary()
     scanContainer(LocalPlayer.Character)
 
     local char = LocalPlayer.Character
-    if char and char:FindFirstChild("HasBuso") then
-        table.insert(found, "Buso")
+    if char and (char:FindFirstChild("HasBuso") or char:FindFirstChild("Buso")) then
+        table.insert(found, "Aura")
     end
 
     if #found == 0 then
@@ -354,9 +368,10 @@ local function UpdateUI()
     local beli = FormatNum(GetBeli())
     local frag = FormatNum(GetFragments())
     local acc = LocalPlayer.Name
+    local auraTag = IsAuraActive() and "ON" or "OFF"
 
     UiRefs.MiniLabel.Text = string.format("Lv.%d | %s", lv, State.Status)
-    UiRefs.InfoLabel.Text = string.format("Acc: %s | Lv: %d | Beli: %s | Frag: %s", acc, lv, beli, frag)
+    UiRefs.InfoLabel.Text = string.format("Acc: %s | Lv: %d | %s | F:%s | A:%s", acc, lv, beli, frag, auraTag)
     UiRefs.StatusLabel.Text = "Trang thai: " .. State.Status
     UiRefs.ItemsLabel.Text = "Items: " .. GetOwnedItemsSummary()
     UiRefs.LogLabel.Text = "Log: " .. State.LastErr
@@ -562,34 +577,73 @@ local function FindNearestMob(mobName, refPos)
     return best
 end
 
--- Quest detection
+-- Quest detection (reset cleanly on completion)
+local function ClearQuestCache()
+    QuestCache.Name = nil
+    QuestCache.Mob = nil
+    QuestCache.AcceptedAt = 0
+    QuestCache.LastProgressText = ""
+    QuestCache.LastProgressAt = 0
+end
+
 local function HasActiveQuest(expectedMob)
     local pg = LocalPlayer:FindFirstChild("PlayerGui")
+    local uiSaysActive = false
+    local currentText = ""
+
     if pg then
         local main = pg:FindFirstChild("Main")
         local qFrame = main and main:FindFirstChild("Quest")
         if qFrame and qFrame.Visible then
-            return true
+            uiSaysActive = true
+            for _, obj in ipairs(qFrame:GetDescendants()) do
+                if obj:IsA("TextLabel") and obj.Text ~= "" then
+                    currentText = currentText .. obj.Text .. "|"
+                end
+            end
         end
 
-        for _, gui in ipairs(pg:GetChildren()) do
-            if gui:IsA("ScreenGui") and gui.Enabled and gui.Name ~= "Sea1KaitunBar" then
-                for _, obj in ipairs(gui:GetDescendants()) do
-                    if obj:IsA("TextLabel") and obj.Visible and obj.Text ~= "" then
-                        local txt = obj.Text:lower()
-                        local hasMob = (not expectedMob) or txt:find(expectedMob:lower(), 1, true)
-                        local hasCounter = txt:match("%(%d+%s*/%s*%d+%)") ~= nil
-                        if (txt:find("defeat", 1, true) or txt:find("eliminate", 1, true) or hasCounter) and hasMob then
-                            return true
+        if not uiSaysActive then
+            for _, gui in ipairs(pg:GetChildren()) do
+                if gui:IsA("ScreenGui") and gui.Enabled and gui.Name ~= "Sea1KaitunBar" then
+                    for _, obj in ipairs(gui:GetDescendants()) do
+                        if obj:IsA("TextLabel") and obj.Visible and obj.Text ~= "" then
+                            local txt = obj.Text:lower()
+                            local hasMob = (not expectedMob) or txt:find(expectedMob:lower(), 1, true)
+                            local cur, req = txt:match("(%d+)%s*/%s*(%d+)")
+                            if (txt:find("defeat", 1, true) or txt:find("eliminate", 1, true) or cur) and hasMob then
+                                if cur and req and tonumber(cur) >= tonumber(req) then
+                                    ClearQuestCache()
+                                    return false
+                                end
+                                uiSaysActive = true
+                                currentText = obj.Text
+                                break
+                            end
                         end
                     end
+                    if uiSaysActive then break end
                 end
             end
         end
     end
 
-    if QuestCache.Mob == expectedMob and (tick() - QuestCache.AcceptedAt) < 120 then
+    if uiSaysActive then
+        if currentText ~= "" and currentText ~= QuestCache.LastProgressText then
+            QuestCache.LastProgressText = currentText
+            QuestCache.LastProgressAt = tick()
+            QuestCache.AcceptedAt = tick()
+        end
         return true
+    end
+
+    -- If UI no longer shows the quest, only trust cache briefly right after StartQuest
+    if QuestCache.Mob == expectedMob and (tick() - QuestCache.AcceptedAt) <= Config.QuestCacheTTL then
+        return true
+    end
+
+    if QuestCache.Mob == expectedMob then
+        ClearQuestCache()
     end
     return false
 end
@@ -633,13 +687,29 @@ local function StepAutoStats()
 end
 
 local function StepAbilities()
-    if tick() - State.LastAbilityCall < 8 then return end
-    State.LastAbilityCall = tick()
     local comm = GetComm()
-    if not comm then return end
 
-    for _, skill in ipairs({ "Geppo", "Buso", "Soru" }) do
-        pcall(function() comm:InvokeServer("BuyHaki", skill) end)
+    if tick() - State.LastAbilityCall >= 8 then
+        State.LastAbilityCall = tick()
+        if comm then
+            for _, skill in ipairs({ "Geppo", "Buso", "Soru" }) do
+                pcall(function() comm:InvokeServer("BuyHaki", skill) end)
+            end
+        end
+    end
+
+    if Config.AutoAura and not IsAuraActive() and (tick() - State.LastAuraToggle) >= 4 then
+        State.LastAuraToggle = tick()
+        if comm then
+            pcall(function() comm:InvokeServer("Buso") end)
+        end
+        if not IsAuraActive() and VirtualInputManager then
+            pcall(function()
+                VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.J, false, game)
+                task.wait(0.05)
+                VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.J, false, game)
+            end)
+        end
     end
 end
 
@@ -760,7 +830,7 @@ local function StepFarmQuest()
 
     local q = GetQuestForLevel(GetLevel())
     if QuestCache.Mob and QuestCache.Mob ~= q.Mob then
-        QuestCache.Mob = nil
+        ClearQuestCache()
         QuestCache.FailCount = 0
     end
 
@@ -787,6 +857,7 @@ local function StepFarmQuest()
                     QuestCache.Name = q.Quest
                     QuestCache.Mob = q.Mob
                     QuestCache.AcceptedAt = tick()
+                    QuestCache.LastProgressAt = tick()
                     State.LastErr = "QuestOK:" .. q.Quest .. "#" .. tostring(tryId)
                 else
                     QuestCache.FailCount += 1
@@ -810,9 +881,7 @@ local function StepFarmQuest()
 
     StopTween()
     State.Status = "Farm: " .. q.Mob
-
-    local anchor = mhrp.Position
-    BringMobsAround(q.Mob, anchor)
+    BringMobsAround(q.Mob, mhrp.Position)
 
     hum.PlatformStand = false
     hrp.CanCollide = false
@@ -821,8 +890,8 @@ local function StepFarmQuest()
     hrp.AssemblyLinearVelocity = Vector3.zero
     hrp.AssemblyAngularVelocity = Vector3.zero
 
-    local hoverPos = anchor + Vector3.new(0, Config.FarmHeight, 0)
-    local desired = FaceAnchor(hoverPos, anchor)
+    local hoverPos = mhrp.Position + Vector3.new(0, Config.FarmHeight, 0)
+    local desired = FaceAnchor(hoverPos, mhrp.Position)
     if (hrp.Position - desired.Position).Magnitude > 1.5 then
         hrp.CFrame = hrp.CFrame:Lerp(desired, 0.55)
     else
