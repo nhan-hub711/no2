@@ -1,4 +1,4 @@
--- Sea 1 Kaitun Script (Delta Optimized - Full Merged + FarmHeight 17 + Bring 3-4 Mobs)
+-- Sea 1 Kaitun Script (Delta Optimized - Fruit Hunt + Store x5 + Auto Random)
 if not game:IsLoaded() then
     game.Loaded:Wait()
 end
@@ -33,12 +33,21 @@ local Config = {
     AutoCodes = true,
     AutoAura = true,
     QuestCacheTTL = 12,
+    SearchStuckTimeout = 5,
+    FruitHuntEnabled = true,
+    StoreMaxRetries = 5,
+    AutoRandomFruit = true,
+    RandomFruitInterval = 3600, -- 1 gio (doi 7200 neu muon 2 gio)
 }
 
 local State = {
     Status = "Dang khoi tao...",
     LastErr = "None",
     CurrentTween = nil,
+    TweenStartedAt = 0,
+    SearchStartedAt = 0,
+    SearchMobName = nil,
+    SearchHopIndex = 0,
     LastQuestCall = 0,
     LastBringCall = 0,
     LastStatCall = 0,
@@ -46,6 +55,8 @@ local State = {
     LastAbilityCall = 0,
     LastAuraToggle = 0,
     LastShopCall = 0,
+    LastRandomFruitCall = 0,
+    PendingFruitStore = false,
     SaberTries = 0,
     SaberMaxTries = 25,
     Sea2Step = 0,
@@ -90,33 +101,33 @@ local RedeemCodes = {
 }
 
 local Sea1Quests = {
-    { MinLv = 0,   Quest = "BanditQuest1",     Id = 1, Mob = "Bandit",              Npc = CFrame.new(1059, 16, 1549),    MobPos = CFrame.new(1140, 16, 1630) },
-    { MinLv = 10,  Quest = "JungleQuest",      Id = 1, Mob = "Monkey",              Npc = CFrame.new(-1601, 36, 153),   MobPos = CFrame.new(-1623, 21, 142) },
-    { MinLv = 15,  Quest = "JungleQuest",      Id = 2, Mob = "Gorilla",             Npc = CFrame.new(-1601, 36, 153),   MobPos = CFrame.new(-1237, 6, -486) },
-    { MinLv = 30,  Quest = "BuggyQuest1",      Id = 1, Mob = "Pirate",              Npc = CFrame.new(-1140, 4, 3827),   MobPos = CFrame.new(-1205, 4, 3915) },
-    { MinLv = 40,  Quest = "BuggyQuest1",      Id = 2, Mob = "Brute",               Npc = CFrame.new(-1140, 4, 3827),   MobPos = CFrame.new(-1145, 15, 4300) },
-    { MinLv = 60,  Quest = "DesertQuest",      Id = 1, Mob = "Desert Bandit",       Npc = CFrame.new(894, 6, 4392),     MobPos = CFrame.new(932, 6, 4480) },
-    { MinLv = 75,  Quest = "DesertQuest",      Id = 2, Mob = "Desert Officer",      Npc = CFrame.new(894, 6, 4392),     MobPos = CFrame.new(1570, 10, 4370) },
-    { MinLv = 90,  Quest = "SnowQuest",        Id = 1, Mob = "Snow Bandit",         Npc = CFrame.new(1385, 87, -1298),  MobPos = CFrame.new(1287, 105, -1442) },
-    { MinLv = 100, Quest = "SnowQuest",        Id = 2, Mob = "Snowman",             Npc = CFrame.new(1385, 87, -1298),  MobPos = CFrame.new(1200, 105, -1442) },
-    { MinLv = 120, Quest = "MarineQuest2",     Id = 1, Mob = "Chief Petty Officer", Npc = CFrame.new(-5039, 28, 4324),  MobPos = CFrame.new(-4882, 22, 4257) },
-    { MinLv = 150, Quest = "SkyQuest",         Id = 1, Mob = "Sky Bandit",          Npc = CFrame.new(-4839, 717, -2622),MobPos = CFrame.new(-4972, 718, -2871) },
-    { MinLv = 175, Quest = "SkyQuest",         Id = 2, Mob = "Dark Master",         Npc = CFrame.new(-4839, 717, -2622),MobPos = CFrame.new(-5250, 390, -2270) },
-    { MinLv = 190, Quest = "PrisonerQuest",    Id = 1, Mob = "Prisoner",            Npc = CFrame.new(530, 1, 474),      MobPos = CFrame.new(480, 1, 580) },
-    { MinLv = 210, Quest = "PrisonerQuest",    Id = 2, Mob = "Dangerous Prisoner",  Npc = CFrame.new(530, 1, 474),      MobPos = CFrame.new(560, 1, 650) },
-    { MinLv = 225, Quest = "ImpelQuest",       Id = 1, Mob = "Ruthless Prisoner",   Npc = CFrame.new(5190, 2, 886),    MobPos = CFrame.new(5290, 2, 950) },
-    { MinLv = 250, Quest = "ColosseumQuest",   Id = 1, Mob = "Toga Warrior",        Npc = CFrame.new(-1580, 7, -2982),  MobPos = CFrame.new(-1812, 50, -2743) },
-    { MinLv = 275, Quest = "ColosseumQuest",   Id = 2, Mob = "Gladiator",           Npc = CFrame.new(-1580, 7, -2982),  MobPos = CFrame.new(-1420, 15, -2850) },
-    { MinLv = 300, Quest = "MagmaQuest",       Id = 1, Mob = "Military Soldier",    Npc = CFrame.new(-5313, 12, 8515),  MobPos = CFrame.new(-5412, 11, 8522) },
-    { MinLv = 325, Quest = "MagmaQuest",       Id = 2, Mob = "Military Spy",        Npc = CFrame.new(-5313, 12, 8515),  MobPos = CFrame.new(-5800, 80, 8750) },
-    { MinLv = 375, Quest = "FishmanQuest",     Id = 1, Mob = "Fishman Warrior",     Npc = CFrame.new(61122, 18, 1569),  MobPos = CFrame.new(60840, 18, 1512) },
-    { MinLv = 400, Quest = "FishmanQuest",     Id = 2, Mob = "Fishman Commando",    Npc = CFrame.new(61122, 18, 1569),  MobPos = CFrame.new(61860, 55, 1600) },
-    { MinLv = 450, Quest = "SkyExp1Quest",     Id = 1, Mob = "God's Guard",         Npc = CFrame.new(-4721, 845, -1954),MobPos = CFrame.new(-4702, 845, -1902) },
-    { MinLv = 475, Quest = "SkyExp1Quest",     Id = 2, Mob = "Shanda",              Npc = CFrame.new(-4721, 845, -1954),MobPos = CFrame.new(-7678, 5566, -4972) },
-    { MinLv = 525, Quest = "SkyExp2Quest",     Id = 1, Mob = "Royal Squad",         Npc = CFrame.new(-7906, 5635, -1413),MobPos = CFrame.new(-7620, 5635, -1460) },
-    { MinLv = 550, Quest = "SkyExp2Quest",     Id = 2, Mob = "Royal Soldier",       Npc = CFrame.new(-7906, 5635, -1413),MobPos = CFrame.new(-7830, 5605, -1750) },
-    { MinLv = 625, Quest = "FountainQuest",    Id = 1, Mob = "Galley Pirate",       Npc = CFrame.new(5256, 38, 4050),   MobPos = CFrame.new(5580, 38, 3980) },
-    { MinLv = 650, Quest = "FountainQuest",    Id = 2, Mob = "Galley Captain",      Npc = CFrame.new(5256, 38, 4050),   MobPos = CFrame.new(5660, 48, 4020) },
+    { MinLv = 0,   Quest = "BanditQuest1",     Id = 1, Mob = "Bandit",              NpcName = "Bandit Quest Giver",      Npc = CFrame.new(1059, 16, 1549),     MobPos = CFrame.new(1140, 16, 1630) },
+    { MinLv = 10,  Quest = "JungleQuest",      Id = 1, Mob = "Monkey",              NpcName = "Adventurer",              Npc = CFrame.new(-1601, 36, 153),    MobPos = CFrame.new(-1623, 21, 142) },
+    { MinLv = 15,  Quest = "JungleQuest",      Id = 2, Mob = "Gorilla",             NpcName = "Adventurer",              Npc = CFrame.new(-1601, 36, 153),    MobPos = CFrame.new(-1237, 6, -486) },
+    { MinLv = 30,  Quest = "BuggyQuest1",      Id = 1, Mob = "Pirate",              NpcName = "Pirate Adventurer",       Npc = CFrame.new(-1140, 4, 3827),    MobPos = CFrame.new(-1205, 4, 3915) },
+    { MinLv = 40,  Quest = "BuggyQuest1",      Id = 2, Mob = "Brute",               NpcName = "Pirate Adventurer",       Npc = CFrame.new(-1140, 4, 3827),    MobPos = CFrame.new(-1145, 15, 4300) },
+    { MinLv = 60,  Quest = "DesertQuest",      Id = 1, Mob = "Desert Bandit",       NpcName = "Desert Adventurer",       Npc = CFrame.new(894, 6, 4392),      MobPos = CFrame.new(932, 6, 4480) },
+    { MinLv = 75,  Quest = "DesertQuest",      Id = 2, Mob = "Desert Officer",      NpcName = "Desert Adventurer",       Npc = CFrame.new(894, 6, 4392),      MobPos = CFrame.new(1570, 10, 4370) },
+    { MinLv = 90,  Quest = "SnowQuest",        Id = 1, Mob = "Snow Bandit",         NpcName = "Villager",                Npc = CFrame.new(1385, 87, -1298),   MobPos = CFrame.new(1287, 105, -1442) },
+    { MinLv = 100, Quest = "SnowQuest",        Id = 2, Mob = "Snowman",             NpcName = "Villager",                Npc = CFrame.new(1385, 87, -1298),   MobPos = CFrame.new(1200, 105, -1442) },
+    { MinLv = 120, Quest = "MarineQuest2",     Id = 1, Mob = "Chief Petty Officer", NpcName = "Marine",                  Npc = CFrame.new(-5039, 28, 4324),   MobPos = CFrame.new(-4882, 22, 4257) },
+    { MinLv = 150, Quest = "SkyQuest",         Id = 1, Mob = "Sky Bandit",          NpcName = "Sky Adventurer",          Npc = CFrame.new(-4839, 717, -2622), MobPos = CFrame.new(-4955, 718, -2890), FallbackPos = { CFrame.new(-4972, 718, -2871), CFrame.new(-4839, 717, -2622), CFrame.new(-5250, 390, -2270) } },
+    { MinLv = 175, Quest = "SkyQuest",         Id = 2, Mob = "Dark Master",         NpcName = "Sky Adventurer",          Npc = CFrame.new(-4839, 717, -2622), MobPos = CFrame.new(-5250, 390, -2270), FallbackPos = { CFrame.new(-5220, 395, -2310), CFrame.new(-4955, 718, -2890) } },
+    { MinLv = 190, Quest = "PrisonerQuest",    Id = 1, Mob = "Prisoner",            NpcName = "Jail Keeper",             Npc = CFrame.new(530, 1, 474),       MobPos = CFrame.new(480, 1, 580) },
+    { MinLv = 210, Quest = "PrisonerQuest",    Id = 2, Mob = "Dangerous Prisoner",  NpcName = "Jail Keeper",             Npc = CFrame.new(530, 1, 474),       MobPos = CFrame.new(560, 1, 650) },
+    { MinLv = 225, Quest = "ImpelQuest",       Id = 1, Mob = "Ruthless Prisoner",   NpcName = "Head Jailer",             Npc = CFrame.new(5190, 2, 886),     MobPos = CFrame.new(5290, 2, 950) },
+    { MinLv = 250, Quest = "ColosseumQuest",   Id = 1, Mob = "Toga Warrior",        NpcName = "Colosseum Quest Giver",   Npc = CFrame.new(-1580, 7, -2982),   MobPos = CFrame.new(-1812, 50, -2743) },
+    { MinLv = 275, Quest = "ColosseumQuest",   Id = 2, Mob = "Gladiator",           NpcName = "Colosseum Quest Giver",   Npc = CFrame.new(-1580, 7, -2982),   MobPos = CFrame.new(-1420, 15, -2850) },
+    { MinLv = 300, Quest = "MagmaQuest",       Id = 1, Mob = "Military Soldier",    NpcName = "The Mayor",               Npc = CFrame.new(-5313, 12, 8515),   MobPos = CFrame.new(-5412, 11, 8522) },
+    { MinLv = 325, Quest = "MagmaQuest",       Id = 2, Mob = "Military Spy",        NpcName = "The Mayor",               Npc = CFrame.new(-5313, 12, 8515),   MobPos = CFrame.new(-5800, 80, 8750) },
+    { MinLv = 375, Quest = "FishmanQuest",     Id = 1, Mob = "Fishman Warrior",     NpcName = "King Neptune",            Npc = CFrame.new(61122, 18, 1569),   MobPos = CFrame.new(60840, 18, 1512) },
+    { MinLv = 400, Quest = "FishmanQuest",     Id = 2, Mob = "Fishman Commando",    NpcName = "King Neptune",            Npc = CFrame.new(61122, 18, 1569),   MobPos = CFrame.new(61860, 55, 1600) },
+    { MinLv = 450, Quest = "SkyExp1Quest",     Id = 1, Mob = "God's Guard",         NpcName = "Mole",                    Npc = CFrame.new(-4721, 845, -1954), MobPos = CFrame.new(-4702, 845, -1902) },
+    { MinLv = 475, Quest = "SkyExp1Quest",     Id = 2, Mob = "Shanda",              NpcName = "Mole",                    Npc = CFrame.new(-4721, 845, -1954), MobPos = CFrame.new(-7678, 5566, -4972) },
+    { MinLv = 525, Quest = "SkyExp2Quest",     Id = 1, Mob = "Royal Squad",         NpcName = "Sky Quest Giver 2",       Npc = CFrame.new(-7906, 5635, -1413),MobPos = CFrame.new(-7620, 5635, -1460) },
+    { MinLv = 550, Quest = "SkyExp2Quest",     Id = 2, Mob = "Royal Soldier",       NpcName = "Sky Quest Giver 2",       Npc = CFrame.new(-7906, 5635, -1413),MobPos = CFrame.new(-7830, 5605, -1750) },
+    { MinLv = 625, Quest = "FountainQuest",    Id = 1, Mob = "Galley Pirate",       NpcName = "Freezeburg Quest Giver",  Npc = CFrame.new(5256, 38, 4050),    MobPos = CFrame.new(5580, 38, 3980) },
+    { MinLv = 650, Quest = "FountainQuest",    Id = 2, Mob = "Galley Captain",      NpcName = "Freezeburg Quest Giver",  Npc = CFrame.new(5256, 38, 4050),    MobPos = CFrame.new(5660, 48, 4020) },
 }
 
 local function GetComm()
@@ -425,6 +436,7 @@ local function StopTween()
         pcall(function() State.CurrentTween:Cancel() end)
         State.CurrentTween = nil
     end
+    State.TweenStartedAt = 0
 end
 
 local function EnsureAnchor(hrp)
@@ -466,15 +478,159 @@ local function MoveTo(cf)
     end
 
     if State.CurrentTween and State.CurrentTween.PlaybackState == Enum.PlaybackState.Playing then
-        return
+        if (tick() - State.TweenStartedAt) < 4 then
+            return
+        end
+        StopTween()
     end
 
+    State.TweenStartedAt = tick()
     State.CurrentTween = TweenService:Create(
         hrp,
         TweenInfo.new(math.max(dist / Config.FlySpeed, 0.08), Enum.EasingStyle.Linear),
         { CFrame = cf }
     )
     State.CurrentTween:Play()
+end
+
+-- Name matching helpers
+local function NameMatches(actualName, expectedName)
+    if not actualName or not expectedName then return false end
+    if actualName == expectedName then return true end
+    local a = actualName:lower():gsub("%s+", " ")
+    local b = expectedName:lower():gsub("%s+", " ")
+    return a == b or a:find(b, 1, true) ~= nil
+end
+
+local function FindNpcCFrameByName(npcName, fallbackCf)
+    local npcs = Workspace:FindFirstChild("NPCs")
+    if npcs and npcName then
+        for _, npc in ipairs(npcs:GetChildren()) do
+            if NameMatches(npc.Name, npcName) then
+                local nhrp = npc:FindFirstChild("HumanoidRootPart") or npc:FindFirstChild("Head") or npc:FindFirstChildWhichIsA("BasePart")
+                if nhrp then
+                    return nhrp.CFrame
+                end
+            end
+        end
+    end
+    return fallbackCf
+end
+
+-- Fruit Hunt & Store (max 5 consecutive tries, no delay)
+local function IsFruitTool(item)
+    if not item or not item:IsA("Tool") then return false end
+    if item.ToolTip == "Blox Fruit" then return true end
+    local n = item.Name:lower()
+    return n:find("fruit", 1, true) ~= nil
+end
+
+local function FindWorldFruit()
+    local bestPart, bestTool, bestDist = nil, nil, math.huge
+    local char = LocalPlayer.Character
+    local refPos = (char and char:FindFirstChild("HumanoidRootPart") and char.HumanoidRootPart.Position) or Vector3.zero
+
+    for _, obj in ipairs(Workspace:GetChildren()) do
+        if obj:IsA("Tool") and IsFruitTool(obj) then
+            local handle = obj:FindFirstChild("Handle") or obj:FindFirstChildWhichIsA("BasePart")
+            if handle then
+                local d = (handle.Position - refPos).Magnitude
+                if d < bestDist then
+                    bestTool, bestPart, bestDist = obj, handle, d
+                end
+            end
+        elseif obj:IsA("BasePart") and obj.Name:lower():find("fruit", 1, true) then
+            local d = (obj.Position - refPos).Magnitude
+            if d < bestDist then
+                bestTool, bestPart, bestDist = nil, obj, d
+            end
+        end
+    end
+    return bestPart, bestTool
+end
+
+local function FindInventoryFruit()
+    local containers = { LocalPlayer:FindFirstChild("Backpack"), LocalPlayer.Character }
+    for _, c in ipairs(containers) do
+        if c then
+            for _, item in ipairs(c:GetChildren()) do
+                if IsFruitTool(item) then
+                    return item
+                end
+            end
+        end
+    end
+    return nil
+end
+
+local function StoreFruitRetries(fruitTool)
+    local comm = GetComm()
+    local stored = false
+    for i = 1, Config.StoreMaxRetries do
+        local ok, res = false, nil
+        if comm and fruitTool then
+            ok, res = pcall(function()
+                return comm:InvokeServer("StoreFruit", fruitTool.Name, fruitTool)
+            end)
+        end
+        if ok and res ~= false then
+            stored = true
+            State.LastErr = "StoreOK:" .. tostring(fruitTool and fruitTool.Name or "Fruit") .. "#" .. tostring(i)
+            break
+        end
+        State.LastErr = "StoreTry:" .. tostring(i) .. "/" .. tostring(Config.StoreMaxRetries)
+        if not FindInventoryFruit() then
+            stored = true
+            break
+        end
+    end
+    State.PendingFruitStore = false
+    return stored
+end
+
+local function StepFruitHunt()
+    if not Config.FruitHuntEnabled then return false end
+
+    local fruitPart, fruitTool = FindWorldFruit()
+    if fruitPart then
+        StopTween()
+        State.Status = "San Fruit: " .. tostring(fruitTool and fruitTool.Name or fruitPart.Name)
+        MoveTo(fruitPart.CFrame)
+        State.PendingFruitStore = true
+        return true
+    end
+
+    local invFruit = FindInventoryFruit()
+    if invFruit and State.PendingFruitStore then
+        State.Status = "Store Fruit: " .. invFruit.Name
+        StoreFruitRetries(invFruit)
+        return true
+    end
+
+    State.PendingFruitStore = false
+    return false
+end
+
+local function StepAutoRandomFruit()
+    if not Config.AutoRandomFruit then return false end
+    if (tick() - State.LastRandomFruitCall) < Config.RandomFruitInterval then
+        return false
+    end
+
+    State.LastRandomFruitCall = tick()
+    State.Status = "Random Fruit..."
+    local comm = GetComm()
+    if comm then
+        pcall(function() comm:InvokeServer("Cousin", "Buy") end)
+        pcall(function() comm:InvokeServer("BuyFruit") end)
+    end
+
+    local invFruit = FindInventoryFruit()
+    if invFruit then
+        State.Status = "Store Random Fruit"
+        StoreFruitRetries(invFruit)
+    end
+    return true
 end
 
 -- Combat helpers
@@ -507,7 +663,7 @@ local function BringMobsAround(mobName, centerPos)
 
     local candidates = {}
     for _, mob in ipairs(enemies:GetChildren()) do
-        if mob.Name == mobName then
+        if NameMatches(mob.Name, mobName) then
             local mhrp = mob:FindFirstChild("HumanoidRootPart")
             local mhum = mob:FindFirstChildOfClass("Humanoid")
             if mhrp and mhum and mhum.Health > 0 then
@@ -573,22 +729,28 @@ local function FastAttack(target)
 end
 
 local function FindNearestMob(mobName, refPos)
-    local enemies = Workspace:FindFirstChild("Enemies")
-    if not enemies then return nil end
-
     local best, bestDist = nil, math.huge
-    for _, mob in ipairs(enemies:GetChildren()) do
-        if mob.Name == mobName then
-            local mhrp = mob:FindFirstChild("HumanoidRootPart")
-            local mhum = mob:FindFirstChildOfClass("Humanoid")
-            if mhrp and mhum and mhum.Health > 0 then
-                local d = (mhrp.Position - refPos).Magnitude
-                if d < bestDist then
-                    best = mob
-                    bestDist = d
+
+    local function scanFolder(folder)
+        if not folder then return end
+        for _, mob in ipairs(folder:GetChildren()) do
+            if mob ~= LocalPlayer.Character and NameMatches(mob.Name, mobName) then
+                local mhrp = mob:FindFirstChild("HumanoidRootPart")
+                local mhum = mob:FindFirstChildOfClass("Humanoid")
+                if mhrp and mhum and mhum.Health > 0 then
+                    local d = (mhrp.Position - refPos).Magnitude
+                    if d < bestDist then
+                        best = mob
+                        bestDist = d
+                    end
                 end
             end
         end
+    end
+
+    scanFolder(Workspace:FindFirstChild("Enemies"))
+    if not best then
+        scanFolder(Workspace)
     end
     return best
 end
@@ -852,9 +1014,10 @@ local function StepFarmQuest()
     local comm = GetComm()
     if not HasActiveQuest(q.Mob) then
         State.Status = "Nhan Quest: " .. q.Mob
-        local distNpc = (hrp.Position - q.Npc.Position).Magnitude
+        local npcCf = FindNpcCFrameByName(q.NpcName, q.Npc)
+        local distNpc = (hrp.Position - npcCf.Position).Magnitude
         if distNpc > 22 then
-            MoveTo(q.Npc)
+            MoveTo(npcCf)
         else
             StopTween()
             hum.PlatformStand = false
@@ -885,10 +1048,31 @@ local function StepFarmQuest()
 
     local target = FindNearestMob(q.Mob, hrp.Position)
     if not target then
+        if State.SearchMobName ~= q.Mob then
+            State.SearchMobName = q.Mob
+            State.SearchStartedAt = tick()
+            State.SearchHopIndex = 0
+        elseif (tick() - State.SearchStartedAt) >= Config.SearchStuckTimeout then
+            State.SearchStartedAt = tick()
+            State.SearchHopIndex += 1
+            StopTween()
+        end
+
+        local dest = q.MobPos
+        if q.FallbackPos and #q.FallbackPos > 0 then
+            local slot = (State.SearchHopIndex % (#q.FallbackPos + 1))
+            if slot > 0 then
+                dest = q.FallbackPos[slot]
+            end
+        end
+
         State.Status = "Bay toi: " .. q.Mob
-        MoveTo(q.MobPos + Vector3.new(0, Config.FarmHeight, 0))
+        MoveTo(dest + Vector3.new(0, Config.FarmHeight, 0))
         return
     end
+
+    State.SearchMobName = nil
+    State.SearchHopIndex = 0
 
     local mhrp = target:FindFirstChild("HumanoidRootPart")
     local mhum = target:FindFirstChildOfClass("Humanoid")
@@ -932,6 +1116,14 @@ task.spawn(function()
             StepAbilities()
             StepShopAndKen()
 
+            if StepFruitHunt() then
+                UpdateUI()
+                return
+            end
+            if StepAutoRandomFruit() then
+                UpdateUI()
+                return
+            end
             if StepTravelSea2() then
                 UpdateUI()
                 return
