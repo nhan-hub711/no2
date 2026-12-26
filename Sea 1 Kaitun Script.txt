@@ -1,4 +1,4 @@
--- Sea 1 Kaitun Script (Delta Optimized - Complete)
+-- Sea 1 Kaitun Script (Delta Optimized - Full Merged + Collapsible Rounded UI)
 if not game:IsLoaded() then
     game.Loaded:Wait()
 end
@@ -6,7 +6,6 @@ end
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
-local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 local VirtualUser = game:GetService("VirtualUser")
 
@@ -19,7 +18,7 @@ local Config = {
     BringEnabled = true,
     BringRadius = 65,
     BringMaxMobs = 4,
-    BringOffsetHeight = 2,
+    BringOffsetHeight = 0,
     StatRatioMelee = 3,
     StatRatioDefense = 1,
     StatInterval = 0.15,
@@ -45,6 +44,7 @@ local State = {
     SaberMaxTries = 25,
     Sea2Step = 0,
     CodesDone = false,
+    UiCollapsed = false,
 }
 
 local QuestCache = {
@@ -82,58 +82,31 @@ local RedeemCodes = {
 }
 
 local Sea1Quests = {
-    -- Starter
     { MinLv = 0,   Quest = "BanditQuest1",     Id = 1, Mob = "Bandit",              Npc = CFrame.new(1059, 16, 1549),    MobPos = CFrame.new(1140, 16, 1630) },
-
-    -- Jungle
     { MinLv = 10,  Quest = "JungleQuest",      Id = 1, Mob = "Monkey",              Npc = CFrame.new(-1601, 36, 153),   MobPos = CFrame.new(-1623, 21, 142) },
     { MinLv = 15,  Quest = "JungleQuest",      Id = 2, Mob = "Gorilla",             Npc = CFrame.new(-1601, 36, 153),   MobPos = CFrame.new(-1237, 6, -486) },
-
-    -- Pirate Village
     { MinLv = 30,  Quest = "BuggyQuest1",      Id = 1, Mob = "Pirate",              Npc = CFrame.new(-1140, 4, 3827),   MobPos = CFrame.new(-1205, 4, 3915) },
     { MinLv = 40,  Quest = "BuggyQuest1",      Id = 2, Mob = "Brute",               Npc = CFrame.new(-1140, 4, 3827),   MobPos = CFrame.new(-1145, 15, 4300) },
-
-    -- Desert
     { MinLv = 60,  Quest = "DesertQuest",      Id = 1, Mob = "Desert Bandit",       Npc = CFrame.new(894, 6, 4392),     MobPos = CFrame.new(932, 6, 4480) },
     { MinLv = 75,  Quest = "DesertQuest",      Id = 2, Mob = "Desert Officer",      Npc = CFrame.new(894, 6, 4392),     MobPos = CFrame.new(1570, 10, 4370) },
-
-    -- Frozen Village
     { MinLv = 90,  Quest = "SnowQuest",        Id = 1, Mob = "Snow Bandit",         Npc = CFrame.new(1385, 87, -1298),  MobPos = CFrame.new(1287, 105, -1442) },
     { MinLv = 100, Quest = "SnowQuest",        Id = 2, Mob = "Snowman",             Npc = CFrame.new(1385, 87, -1298),  MobPos = CFrame.new(1200, 105, -1442) },
-
-    -- Marine Fortress
     { MinLv = 120, Quest = "MarineQuest2",     Id = 1, Mob = "Chief Petty Officer", Npc = CFrame.new(-5039, 28, 4324),  MobPos = CFrame.new(-4882, 22, 4257) },
-
-    -- Skylands
     { MinLv = 150, Quest = "SkyQuest",         Id = 1, Mob = "Sky Bandit",          Npc = CFrame.new(-4839, 717, -2622),MobPos = CFrame.new(-4972, 718, -2871) },
     { MinLv = 175, Quest = "SkyQuest",         Id = 2, Mob = "Dark Master",         Npc = CFrame.new(-4839, 717, -2622),MobPos = CFrame.new(-5250, 390, -2270) },
-
-    -- Prison
     { MinLv = 190, Quest = "PrisonerQuest",    Id = 1, Mob = "Prisoner",            Npc = CFrame.new(530, 1, 474),      MobPos = CFrame.new(480, 1, 580) },
     { MinLv = 210, Quest = "PrisonerQuest",    Id = 2, Mob = "Dangerous Prisoner",  Npc = CFrame.new(530, 1, 474),      MobPos = CFrame.new(560, 1, 650) },
     { MinLv = 225, Quest = "ImpelQuest",       Id = 1, Mob = "Ruthless Prisoner",   Npc = CFrame.new(5190, 2, 886),    MobPos = CFrame.new(5290, 2, 950) },
-
-    -- Colosseum
     { MinLv = 250, Quest = "ColosseumQuest",   Id = 1, Mob = "Toga Warrior",        Npc = CFrame.new(-1580, 7, -2982),  MobPos = CFrame.new(-1812, 50, -2743) },
     { MinLv = 275, Quest = "ColosseumQuest",   Id = 2, Mob = "Gladiator",           Npc = CFrame.new(-1580, 7, -2982),  MobPos = CFrame.new(-1420, 15, -2850) },
-
-    -- Magma Village
     { MinLv = 300, Quest = "MagmaQuest",       Id = 1, Mob = "Military Soldier",    Npc = CFrame.new(-5313, 12, 8515),  MobPos = CFrame.new(-5412, 11, 8522) },
     { MinLv = 325, Quest = "MagmaQuest",       Id = 2, Mob = "Military Spy",        Npc = CFrame.new(-5313, 12, 8515),  MobPos = CFrame.new(-5800, 80, 8750) },
-
-    -- Underwater City
     { MinLv = 375, Quest = "FishmanQuest",     Id = 1, Mob = "Fishman Warrior",     Npc = CFrame.new(61122, 18, 1569),  MobPos = CFrame.new(60840, 18, 1512) },
     { MinLv = 400, Quest = "FishmanQuest",     Id = 2, Mob = "Fishman Commando",    Npc = CFrame.new(61122, 18, 1569),  MobPos = CFrame.new(61860, 55, 1600) },
-
-    -- Upper Skylands
     { MinLv = 450, Quest = "SkyExp1Quest",     Id = 1, Mob = "God's Guard",         Npc = CFrame.new(-4721, 845, -1954),MobPos = CFrame.new(-4702, 845, -1902) },
     { MinLv = 475, Quest = "SkyExp1Quest",     Id = 2, Mob = "Shanda",              Npc = CFrame.new(-4721, 845, -1954),MobPos = CFrame.new(-7678, 5566, -4972) },
-
-    -- Sky Quest Giver 2
     { MinLv = 525, Quest = "SkyExp2Quest",     Id = 1, Mob = "Royal Squad",         Npc = CFrame.new(-7906, 5635, -1413),MobPos = CFrame.new(-7620, 5635, -1460) },
     { MinLv = 550, Quest = "SkyExp2Quest",     Id = 2, Mob = "Royal Soldier",       Npc = CFrame.new(-7906, 5635, -1413),MobPos = CFrame.new(-7830, 5605, -1750) },
-
-    -- Fountain City
     { MinLv = 625, Quest = "FountainQuest",    Id = 1, Mob = "Galley Pirate",       Npc = CFrame.new(5256, 38, 4050),   MobPos = CFrame.new(5580, 38, 3980) },
     { MinLv = 650, Quest = "FountainQuest",    Id = 2, Mob = "Galley Captain",      Npc = CFrame.new(5256, 38, 4050),   MobPos = CFrame.new(5660, 48, 4020) },
 }
@@ -143,57 +116,250 @@ local function GetComm()
     return remotes and remotes:FindFirstChild("CommF_")
 end
 
-local function GetLevel()
+local function GetDataValue(name, defaultVal)
     local data = LocalPlayer:FindFirstChild("Data")
-    local lv = data and data:FindFirstChild("Level")
-    return lv and lv.Value or 0
+    local v = data and data:FindFirstChild(name)
+    return v and v.Value or defaultVal
+end
+
+local function GetLevel()
+    return GetDataValue("Level", 0)
 end
 
 local function GetBeli()
-    local data = LocalPlayer:FindFirstChild("Data")
-    local beli = data and data:FindFirstChild("Beli")
-    return beli and beli.Value or 0
+    return GetDataValue("Beli", 0)
 end
 
--- Top-bar status monitor
-local StatusLabel
-local function CreateStatusUI()
-    local pg = LocalPlayer:WaitForChild("PlayerGui")
+local function GetFragments()
+    return GetDataValue("Fragments", 0)
+end
+
+local function FormatNum(n)
+    n = tonumber(n) or 0
+    if n >= 1e6 then
+        return string.format("%.2fM", n / 1e6)
+    elseif n >= 1e3 then
+        return string.format("%.1fK", n / 1e3)
+    end
+    return tostring(math.floor(n))
+end
+
+local function GetOwnedItemsSummary()
+    local found = {}
+    local seen = {}
+    local interesting = {
+        "Saber", "Dark Step", "Electric", "Fishman Karate", "Dragon Breath",
+        "Cutlass", "Iron Mace", "Dual Katana", "Triple Katana", "Bisento",
+        "Pole (1st Form)", "Bazooka", "Kabucha",
+    }
+
+    local function scanContainer(container)
+        if not container then return end
+        for _, item in ipairs(container:GetChildren()) do
+            if item:IsA("Tool") then
+                local name = item.Name
+                if item.ToolTip == "Blox Fruit" or table.find(interesting, name) then
+                    if not seen[name] then
+                        seen[name] = true
+                        table.insert(found, name)
+                    end
+                end
+            end
+        end
+    end
+
+    scanContainer(LocalPlayer:FindFirstChild("Backpack"))
+    scanContainer(LocalPlayer.Character)
+
+    local char = LocalPlayer.Character
+    if char and char:FindFirstChild("HasBuso") then
+        table.insert(found, "Buso")
+    end
+
+    if #found == 0 then
+        return "Chua co item dac biet"
+    end
+    return table.concat(found, ", ")
+end
+
+-- Collapsible rounded UI (auto-restore)
+local UiRefs = {
+    Gui = nil,
+    Root = nil,
+    Body = nil,
+    ToggleBtn = nil,
+    MiniLabel = nil,
+    InfoLabel = nil,
+    StatusLabel = nil,
+    ItemsLabel = nil,
+    LogLabel = nil,
+}
+
+local function ApplyUiCollapseState()
+    if not UiRefs.Root or not UiRefs.Body or not UiRefs.ToggleBtn or not UiRefs.MiniLabel then return end
+    if State.UiCollapsed then
+        UiRefs.Body.Visible = false
+        UiRefs.MiniLabel.Visible = true
+        UiRefs.ToggleBtn.Text = "+"
+        UiRefs.Root.Size = UDim2.new(0, 290, 0, 34)
+    else
+        UiRefs.Body.Visible = true
+        UiRefs.MiniLabel.Visible = false
+        UiRefs.ToggleBtn.Text = "-"
+        UiRefs.Root.Size = UDim2.new(0, 330, 0, 148)
+    end
+end
+
+local function EnsureStatusUI()
+    local pg = LocalPlayer:FindFirstChild("PlayerGui")
+    if not pg then return end
+
+    if UiRefs.Gui and UiRefs.Gui.Parent == pg and UiRefs.Root and UiRefs.Root.Parent == UiRefs.Gui then
+        return
+    end
+
     local old = pg:FindFirstChild("Sea1KaitunBar")
-    if old then old:Destroy() end
+    if old then pcall(function() old:Destroy() end) end
 
     local gui = Instance.new("ScreenGui")
     gui.Name = "Sea1KaitunBar"
     gui.ResetOnSpawn = false
+    gui.DisplayOrder = 999
+    gui.IgnoreGuiInset = true
+    gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     gui.Parent = pg
 
-    local bar = Instance.new("TextLabel")
-    bar.Size = UDim2.new(0.92, 0, 0, 26)
-    bar.Position = UDim2.new(0.04, 0, 0, 4)
-    bar.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
-    bar.BackgroundTransparency = 0.15
-    bar.TextColor3 = Color3.fromRGB(235, 245, 255)
-    bar.Font = Enum.Font.GothamBold
-    bar.TextSize = 12
-    bar.TextXAlignment = Enum.TextXAlignment.Left
-    bar.Parent = gui
+    local root = Instance.new("Frame")
+    root.Name = "Root"
+    root.Size = UDim2.new(0, 330, 0, 148)
+    root.Position = UDim2.new(0, 12, 0, 12)
+    root.BackgroundColor3 = Color3.fromRGB(16, 19, 28)
+    root.BackgroundTransparency = 0.08
+    root.BorderSizePixel = 0
+    root.Active = true
+    root.Draggable = true
+    root.Parent = gui
 
-    local pad = Instance.new("UIPadding")
-    pad.PaddingLeft = UDim.new(0, 10)
-    pad.Parent = bar
+    local rootCorner = Instance.new("UICorner")
+    rootCorner.CornerRadius = UDim.new(0, 12)
+    rootCorner.Parent = root
 
-    StatusLabel = bar
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = Color3.fromRGB(68, 128, 255)
+    stroke.Thickness = 1.2
+    stroke.Transparency = 0.35
+    stroke.Parent = root
+
+    local header = Instance.new("Frame")
+    header.Size = UDim2.new(1, 0, 0, 34)
+    header.BackgroundTransparency = 1
+    header.Parent = root
+
+    local title = Instance.new("TextLabel")
+    title.Size = UDim2.new(1, -44, 1, 0)
+    title.Position = UDim2.new(0, 12, 0, 0)
+    title.BackgroundTransparency = 1
+    title.Text = "SEA 1 KAITUN"
+    title.TextColor3 = Color3.fromRGB(130, 190, 255)
+    title.Font = Enum.Font.GothamBold
+    title.TextSize = 13
+    title.TextXAlignment = Enum.TextXAlignment.Left
+    title.Parent = header
+
+    local mini = Instance.new("TextLabel")
+    mini.Size = UDim2.new(1, -124, 1, 0)
+    mini.Position = UDim2.new(0, 108, 0, 0)
+    mini.BackgroundTransparency = 1
+    mini.Text = ""
+    mini.TextColor3 = Color3.fromRGB(220, 232, 248)
+    mini.Font = Enum.Font.GothamMedium
+    mini.TextSize = 11
+    mini.TextTruncate = Enum.TextTruncate.AtEnd
+    mini.TextXAlignment = Enum.TextXAlignment.Left
+    mini.Visible = false
+    mini.Parent = header
+
+    local toggle = Instance.new("TextButton")
+    toggle.Size = UDim2.new(0, 26, 0, 24)
+    toggle.Position = UDim2.new(1, -34, 0.5, -12)
+    toggle.BackgroundColor3 = Color3.fromRGB(32, 40, 58)
+    toggle.TextColor3 = Color3.fromRGB(245, 250, 255)
+    toggle.Font = Enum.Font.GothamBold
+    toggle.TextSize = 15
+    toggle.Text = "-"
+    toggle.Parent = header
+
+    local toggleCorner = Instance.new("UICorner")
+    toggleCorner.CornerRadius = UDim.new(0, 8)
+    toggleCorner.Parent = toggle
+
+    local body = Instance.new("Frame")
+    body.Size = UDim2.new(1, -20, 1, -42)
+    body.Position = UDim2.new(0, 10, 0, 36)
+    body.BackgroundTransparency = 1
+    body.Parent = root
+
+    local list = Instance.new("UIListLayout")
+    list.Padding = UDim.new(0, 5)
+    list.SortOrder = Enum.SortOrder.LayoutOrder
+    list.Parent = body
+
+    local function makeLine(order, color)
+        local lbl = Instance.new("TextLabel")
+        lbl.LayoutOrder = order
+        lbl.Size = UDim2.new(1, 0, 0, 22)
+        lbl.BackgroundColor3 = Color3.fromRGB(24, 29, 42)
+        lbl.BackgroundTransparency = 0.25
+        lbl.TextColor3 = color
+        lbl.Font = Enum.Font.GothamMedium
+        lbl.TextSize = 11
+        lbl.TextXAlignment = Enum.TextXAlignment.Left
+        lbl.TextTruncate = Enum.TextTruncate.AtEnd
+        lbl.Parent = body
+
+        local c = Instance.new("UICorner")
+        c.CornerRadius = UDim.new(0, 7)
+        c.Parent = lbl
+
+        local pad = Instance.new("UIPadding")
+        pad.PaddingLeft = UDim.new(0, 8)
+        pad.PaddingRight = UDim.new(0, 8)
+        pad.Parent = lbl
+        return lbl
+    end
+
+    UiRefs.Gui = gui
+    UiRefs.Root = root
+    UiRefs.Body = body
+    UiRefs.ToggleBtn = toggle
+    UiRefs.MiniLabel = mini
+    UiRefs.InfoLabel = makeLine(1, Color3.fromRGB(235, 245, 255))
+    UiRefs.StatusLabel = makeLine(2, Color3.fromRGB(120, 235, 175))
+    UiRefs.ItemsLabel = makeLine(3, Color3.fromRGB(255, 215, 120))
+    UiRefs.LogLabel = makeLine(4, Color3.fromRGB(185, 198, 220))
+
+    toggle.MouseButton1Click:Connect(function()
+        State.UiCollapsed = not State.UiCollapsed
+        ApplyUiCollapseState()
+    end)
+
+    ApplyUiCollapseState()
 end
 
 local function UpdateUI()
-    if not StatusLabel then return end
-    StatusLabel.Text = string.format(
-        "Lv:%d | Beli:%d | %s | Log:%s",
-        GetLevel(),
-        GetBeli(),
-        State.Status,
-        State.LastErr
-    )
+    EnsureStatusUI()
+    if not UiRefs.InfoLabel then return end
+
+    local lv = GetLevel()
+    local beli = FormatNum(GetBeli())
+    local frag = FormatNum(GetFragments())
+    local acc = LocalPlayer.Name
+
+    UiRefs.MiniLabel.Text = string.format("Lv.%d | %s", lv, State.Status)
+    UiRefs.InfoLabel.Text = string.format("Acc: %s | Lv: %d | Beli: %s | Frag: %s", acc, lv, beli, frag)
+    UiRefs.StatusLabel.Text = "Trang thai: " .. State.Status
+    UiRefs.ItemsLabel.Text = "Items: " .. GetOwnedItemsSummary()
+    UiRefs.LogLabel.Text = "Log: " .. State.LastErr
 end
 
 -- Deep lag fix & notification hiding
@@ -236,7 +402,7 @@ LocalPlayer.Idled:Connect(function()
     VirtualUser:ClickButton2(Vector2.new())
 end)
 
--- Movement (single source of truth)
+-- Movement & upright facing
 local function StopTween()
     if State.CurrentTween then
         pcall(function() State.CurrentTween:Cancel() end)
@@ -256,11 +422,21 @@ local function EnsureAnchor(hrp)
     return bv
 end
 
+local function FaceAnchor(pos, lookAtPos)
+    local dir = Vector3.new(lookAtPos.X - pos.X, 0, lookAtPos.Z - pos.Z)
+    if dir.Magnitude < 0.01 then
+        return CFrame.new(pos)
+    end
+    return CFrame.lookAt(pos, pos + dir)
+end
+
 local function MoveTo(cf)
     local char = LocalPlayer.Character
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
     if not hrp then return end
 
+    if hum then hum.PlatformStand = false end
     local bv = EnsureAnchor(hrp)
     local dist = (hrp.Position - cf.Position).Magnitude
 
@@ -313,19 +489,28 @@ local function BringMobsAround(mobName, centerPos)
     if not enemies then return end
 
     local pulled = 0
-    local anchorCf = CFrame.new(centerPos + Vector3.new(0, Config.BringOffsetHeight, 0))
+    local offsets = {
+        Vector3.new(3, 0, 0),
+        Vector3.new(-3, 0, 0),
+        Vector3.new(0, 0, 3),
+        Vector3.new(0, 0, -3),
+    }
+
     for _, mob in ipairs(enemies:GetChildren()) do
         if pulled >= Config.BringMaxMobs then break end
         if mob.Name == mobName then
             local mhrp = mob:FindFirstChild("HumanoidRootPart")
             local mhum = mob:FindFirstChildOfClass("Humanoid")
             if mhrp and mhum and mhum.Health > 0 and (mhrp.Position - centerPos).Magnitude <= Config.BringRadius then
+                pulled += 1
+                local off = offsets[pulled] or Vector3.zero
                 pcall(function()
+                    mhum.PlatformStand = false
                     mhrp.CanCollide = false
                     mhrp.AssemblyLinearVelocity = Vector3.zero
-                    mhrp.CFrame = anchorCf
+                    mhrp.AssemblyAngularVelocity = Vector3.zero
+                    mhrp.CFrame = CFrame.new(centerPos + off + Vector3.new(0, Config.BringOffsetHeight, 0))
                 end)
-                pulled += 1
             end
         end
     end
@@ -377,7 +562,7 @@ local function FindNearestMob(mobName, refPos)
     return best
 end
 
--- Quest detection (multi-layer + cache)
+-- Quest detection
 local function HasActiveQuest(expectedMob)
     local pg = LocalPlayer:FindFirstChild("PlayerGui")
     if pg then
@@ -388,7 +573,7 @@ local function HasActiveQuest(expectedMob)
         end
 
         for _, gui in ipairs(pg:GetChildren()) do
-            if gui:IsA("ScreenGui") and gui.Enabled then
+            if gui:IsA("ScreenGui") and gui.Enabled and gui.Name ~= "Sea1KaitunBar" then
                 for _, obj in ipairs(gui:GetDescendants()) do
                     if obj:IsA("TextLabel") and obj.Visible and obj.Text ~= "" then
                         local txt = obj.Text:lower()
@@ -426,7 +611,7 @@ local function EnsureTeam()
     if LocalPlayer.Team and LocalPlayer.Team.Name == Config.Team then
         return true
     end
-    State.Status = "Chon team: " .. Config.Team
+    State.Status = "Chon team " .. Config.Team
     local comm = GetComm()
     if comm then
         pcall(function() comm:InvokeServer("SetTeam", Config.Team) end)
@@ -481,10 +666,7 @@ end
 local function HasSaber()
     local bp = LocalPlayer:FindFirstChild("Backpack")
     local char = LocalPlayer.Character
-    if (bp and bp:FindFirstChild("Saber")) or (char and char:FindFirstChild("Saber")) then
-        return true
-    end
-    return false
+    return (bp and bp:FindFirstChild("Saber")) or (char and char:FindFirstChild("Saber"))
 end
 
 local function StepSaber()
@@ -494,19 +676,25 @@ local function StepSaber()
     local boss = FindNearestMob("Saber Expert", LocalPlayer.Character and LocalPlayer.Character:GetPivot().Position or Vector3.zero)
     if not boss then
         MoveTo(CFrame.new(-1458, 30, -5040))
-        State.Status = "Cho Saber Expert..."
+        State.Status = "Cho Saber Expert"
         return true
     end
 
     local char = LocalPlayer.Character
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
     local mhrp = boss:FindFirstChild("HumanoidRootPart")
     if hrp and mhrp then
+        if hum then hum.PlatformStand = false end
         StopTween()
         State.Status = "Danh Saber Expert"
-        local desired = CFrame.new(mhrp.Position + Vector3.new(0, Config.FarmHeight, 0)) * CFrame.Angles(math.rad(-90), 0, 0)
-        hrp.CFrame = hrp.CFrame:Lerp(desired, 0.65)
+        local bv = EnsureAnchor(hrp)
+        bv.Velocity = Vector3.zero
         hrp.AssemblyLinearVelocity = Vector3.zero
+        hrp.AssemblyAngularVelocity = Vector3.zero
+        local hoverPos = mhrp.Position + Vector3.new(0, Config.FarmHeight, 0)
+        local desired = FaceAnchor(hoverPos, mhrp.Position)
+        hrp.CFrame = hrp.CFrame:Lerp(desired, 0.55)
         FastAttack(boss)
         State.SaberTries += 1
     end
@@ -518,7 +706,7 @@ local function StepTravelSea2()
     local comm = GetComm()
     if not comm then return false end
 
-    State.Status = "Qua Sea 2..."
+    State.Status = "Qua Sea 2"
     if State.Sea2Step == 0 then
         pcall(function() comm:InvokeServer("DressrosaQuestNpc", "Check") end)
         pcall(function() comm:InvokeServer("DressrosaQuestNpc", "Progress") end)
@@ -528,11 +716,18 @@ local function StepTravelSea2()
     if ice then
         local char = LocalPlayer.Character
         local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
         local mhrp = ice:FindFirstChild("HumanoidRootPart")
         if hrp and mhrp then
+            if hum then hum.PlatformStand = false end
             StopTween()
-            local desired = CFrame.new(mhrp.Position + Vector3.new(0, Config.FarmHeight, 0)) * CFrame.Angles(math.rad(-90), 0, 0)
-            hrp.CFrame = hrp.CFrame:Lerp(desired, 0.65)
+            local bv = EnsureAnchor(hrp)
+            bv.Velocity = Vector3.zero
+            hrp.AssemblyLinearVelocity = Vector3.zero
+            hrp.AssemblyAngularVelocity = Vector3.zero
+            local hoverPos = mhrp.Position + Vector3.new(0, Config.FarmHeight, 0)
+            local desired = FaceAnchor(hoverPos, mhrp.Position)
+            hrp.CFrame = hrp.CFrame:Lerp(desired, 0.55)
             FastAttack(ice)
         end
         return true
@@ -577,6 +772,7 @@ local function StepFarmQuest()
             MoveTo(q.Npc)
         else
             StopTween()
+            hum.PlatformStand = false
             local bv = EnsureAnchor(hrp)
             bv.Velocity = Vector3.zero
             hrp.AssemblyLinearVelocity = Vector3.zero
@@ -609,27 +805,35 @@ local function StepFarmQuest()
     end
 
     local mhrp = target:FindFirstChild("HumanoidRootPart")
-    if not mhrp then return end
+    local mhum = target:FindFirstChildOfClass("Humanoid")
+    if not mhrp or not mhum or mhum.Health <= 0 then return end
 
     StopTween()
     State.Status = "Farm: " .. q.Mob
-    BringMobsAround(q.Mob, mhrp.Position)
 
+    local anchor = mhrp.Position
+    BringMobsAround(q.Mob, anchor)
+
+    hum.PlatformStand = false
+    hrp.CanCollide = false
     local bv = EnsureAnchor(hrp)
     bv.Velocity = Vector3.zero
-    local desired = CFrame.new(mhrp.Position + Vector3.new(0, Config.FarmHeight, 0)) * CFrame.Angles(math.rad(-90), 0, 0)
-    if (hrp.Position - desired.Position).Magnitude > 1.2 then
-        hrp.CFrame = hrp.CFrame:Lerp(desired, 0.65)
+    hrp.AssemblyLinearVelocity = Vector3.zero
+    hrp.AssemblyAngularVelocity = Vector3.zero
+
+    local hoverPos = anchor + Vector3.new(0, Config.FarmHeight, 0)
+    local desired = FaceAnchor(hoverPos, anchor)
+    if (hrp.Position - desired.Position).Magnitude > 1.5 then
+        hrp.CFrame = hrp.CFrame:Lerp(desired, 0.55)
     else
         hrp.CFrame = desired
     end
-    hrp.AssemblyLinearVelocity = Vector3.zero
 
     FastAttack(target)
 end
 
 -- Boot
-CreateStatusUI()
+EnsureStatusUI()
 ApplyOptimization()
 RedeemAllCodes()
 
