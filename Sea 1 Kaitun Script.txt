@@ -1,4 +1,4 @@
--- Sea 1 Kaitun Script (Delta Optimized - Full Merged + Auto Aura + Quest Reset Fix)
+-- Sea 1 Kaitun Script (Delta Optimized - Full Merged + FarmHeight 17 + Bring 3-4 Mobs)
 if not game:IsLoaded() then
     game.Loaded:Wait()
 end
@@ -15,10 +15,12 @@ local LocalPlayer = Players.LocalPlayer
 local Config = {
     Team = "Pirates",
     FlySpeed = 200,
-    FarmHeight = 11,
+    FarmHeight = 17,
     BringEnabled = true,
-    BringRadius = 65,
+    BringRadius = 50,
+    BringMinMobs = 3,
     BringMaxMobs = 4,
+    BringInterval = 0.35,
     BringOffsetHeight = 0,
     StatRatioMelee = 3,
     StatRatioDefense = 1,
@@ -497,37 +499,51 @@ end
 
 local function BringMobsAround(mobName, centerPos)
     if not Config.BringEnabled then return end
-    if tick() - State.LastBringCall < 0.5 then return end
+    if tick() - State.LastBringCall < Config.BringInterval then return end
     State.LastBringCall = tick()
 
     local enemies = Workspace:FindFirstChild("Enemies")
     if not enemies then return end
 
-    local pulled = 0
-    local offsets = {
-        Vector3.new(3, 0, 0),
-        Vector3.new(-3, 0, 0),
-        Vector3.new(0, 0, 3),
-        Vector3.new(0, 0, -3),
-    }
-
+    local candidates = {}
     for _, mob in ipairs(enemies:GetChildren()) do
-        if pulled >= Config.BringMaxMobs then break end
         if mob.Name == mobName then
             local mhrp = mob:FindFirstChild("HumanoidRootPart")
             local mhum = mob:FindFirstChildOfClass("Humanoid")
-            if mhrp and mhum and mhum.Health > 0 and (mhrp.Position - centerPos).Magnitude <= Config.BringRadius then
-                pulled += 1
-                local off = offsets[pulled] or Vector3.zero
-                pcall(function()
-                    mhum.PlatformStand = false
-                    mhrp.CanCollide = false
-                    mhrp.AssemblyLinearVelocity = Vector3.zero
-                    mhrp.AssemblyAngularVelocity = Vector3.zero
-                    mhrp.CFrame = CFrame.new(centerPos + off + Vector3.new(0, Config.BringOffsetHeight, 0))
-                end)
+            if mhrp and mhum and mhum.Health > 0 then
+                local dist = (mhrp.Position - centerPos).Magnitude
+                if dist <= Config.BringRadius then
+                    table.insert(candidates, { mob = mob, hrp = mhrp, hum = mhum, dist = dist })
+                end
             end
         end
+    end
+
+    if #candidates < Config.BringMinMobs then
+        return
+    end
+
+    table.sort(candidates, function(a, b) return a.dist < b.dist end)
+
+    local offsets = {
+        Vector3.new(2.5, 0, 0),
+        Vector3.new(-2.5, 0, 0),
+        Vector3.new(0, 0, 2.5),
+        Vector3.new(0, 0, -2.5),
+    }
+
+    local limit = math.min(#candidates, Config.BringMaxMobs)
+    for i = 1, limit do
+        local entry = candidates[i]
+        local off = offsets[i] or Vector3.zero
+        local targetPos = centerPos + off + Vector3.new(0, Config.BringOffsetHeight, 0)
+        pcall(function()
+            entry.hum.PlatformStand = false
+            entry.hrp.CanCollide = false
+            entry.hrp.AssemblyLinearVelocity = Vector3.zero
+            entry.hrp.AssemblyAngularVelocity = Vector3.zero
+            entry.hrp.CFrame = CFrame.lookAt(targetPos, centerPos)
+        end)
     end
 end
 
@@ -637,7 +653,6 @@ local function HasActiveQuest(expectedMob)
         return true
     end
 
-    -- If UI no longer shows the quest, only trust cache briefly right after StartQuest
     if QuestCache.Mob == expectedMob and (tick() - QuestCache.AcceptedAt) <= Config.QuestCacheTTL then
         return true
     end
