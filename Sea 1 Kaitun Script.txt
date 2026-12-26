@@ -1,4 +1,4 @@
--- Sea 1 Kaitun Script (Delta Optimized - Fruit Hunt + Store x5 + Auto Random)
+-- Sea 1 Kaitun Script (Delta Optimized - Tween-By-Name Farm + Store/Random Fix)
 if not game:IsLoaded() then
     game.Loaded:Wait()
 end
@@ -33,11 +33,10 @@ local Config = {
     AutoCodes = true,
     AutoAura = true,
     QuestCacheTTL = 12,
-    SearchStuckTimeout = 5,
     FruitHuntEnabled = true,
     StoreMaxRetries = 5,
     AutoRandomFruit = true,
-    RandomFruitInterval = 3600, -- 1 gio (doi 7200 neu muon 2 gio)
+    RandomFruitInterval = 3600,
 }
 
 local State = {
@@ -45,9 +44,6 @@ local State = {
     LastErr = "None",
     CurrentTween = nil,
     TweenStartedAt = 0,
-    SearchStartedAt = 0,
-    SearchMobName = nil,
-    SearchHopIndex = 0,
     LastQuestCall = 0,
     LastBringCall = 0,
     LastStatCall = 0,
@@ -111,8 +107,8 @@ local Sea1Quests = {
     { MinLv = 90,  Quest = "SnowQuest",        Id = 1, Mob = "Snow Bandit",         NpcName = "Villager",                Npc = CFrame.new(1385, 87, -1298),   MobPos = CFrame.new(1287, 105, -1442) },
     { MinLv = 100, Quest = "SnowQuest",        Id = 2, Mob = "Snowman",             NpcName = "Villager",                Npc = CFrame.new(1385, 87, -1298),   MobPos = CFrame.new(1200, 105, -1442) },
     { MinLv = 120, Quest = "MarineQuest2",     Id = 1, Mob = "Chief Petty Officer", NpcName = "Marine",                  Npc = CFrame.new(-5039, 28, 4324),   MobPos = CFrame.new(-4882, 22, 4257) },
-    { MinLv = 150, Quest = "SkyQuest",         Id = 1, Mob = "Sky Bandit",          NpcName = "Sky Adventurer",          Npc = CFrame.new(-4839, 717, -2622), MobPos = CFrame.new(-4955, 718, -2890), FallbackPos = { CFrame.new(-4972, 718, -2871), CFrame.new(-4839, 717, -2622), CFrame.new(-5250, 390, -2270) } },
-    { MinLv = 175, Quest = "SkyQuest",         Id = 2, Mob = "Dark Master",         NpcName = "Sky Adventurer",          Npc = CFrame.new(-4839, 717, -2622), MobPos = CFrame.new(-5250, 390, -2270), FallbackPos = { CFrame.new(-5220, 395, -2310), CFrame.new(-4955, 718, -2890) } },
+    { MinLv = 150, Quest = "SkyQuest",         Id = 1, Mob = "Sky Bandit",          NpcName = "Sky Adventurer",          Npc = CFrame.new(-4839, 717, -2622), MobPos = CFrame.new(-4955, 718, -2890) },
+    { MinLv = 175, Quest = "SkyQuest",         Id = 2, Mob = "Dark Master",         NpcName = "Sky Adventurer",          Npc = CFrame.new(-4839, 717, -2622), MobPos = CFrame.new(-5250, 390, -2270) },
     { MinLv = 190, Quest = "PrisonerQuest",    Id = 1, Mob = "Prisoner",            NpcName = "Jail Keeper",             Npc = CFrame.new(530, 1, 474),       MobPos = CFrame.new(480, 1, 580) },
     { MinLv = 210, Quest = "PrisonerQuest",    Id = 2, Mob = "Dangerous Prisoner",  NpcName = "Jail Keeper",             Npc = CFrame.new(530, 1, 474),       MobPos = CFrame.new(560, 1, 650) },
     { MinLv = 225, Quest = "ImpelQuest",       Id = 1, Mob = "Ruthless Prisoner",   NpcName = "Head Jailer",             Npc = CFrame.new(5190, 2, 886),     MobPos = CFrame.new(5290, 2, 950) },
@@ -141,25 +137,14 @@ local function GetDataValue(name, defaultVal)
     return v and v.Value or defaultVal
 end
 
-local function GetLevel()
-    return GetDataValue("Level", 0)
-end
-
-local function GetBeli()
-    return GetDataValue("Beli", 0)
-end
-
-local function GetFragments()
-    return GetDataValue("Fragments", 0)
-end
+local function GetLevel() return GetDataValue("Level", 0) end
+local function GetBeli() return GetDataValue("Beli", 0) end
+local function GetFragments() return GetDataValue("Fragments", 0) end
 
 local function FormatNum(n)
     n = tonumber(n) or 0
-    if n >= 1e6 then
-        return string.format("%.2fM", n / 1e6)
-    elseif n >= 1e3 then
-        return string.format("%.1fK", n / 1e3)
-    end
+    if n >= 1e6 then return string.format("%.2fM", n / 1e6) end
+    if n >= 1e3 then return string.format("%.1fK", n / 1e3) end
     return tostring(math.floor(n))
 end
 
@@ -172,58 +157,36 @@ local function IsAuraActive()
 end
 
 local function GetOwnedItemsSummary()
-    local found = {}
-    local seen = {}
+    local found, seen = {}, {}
     local interesting = {
         "Saber", "Dark Step", "Electric", "Fishman Karate", "Dragon Breath",
         "Cutlass", "Iron Mace", "Dual Katana", "Triple Katana", "Bisento",
         "Pole (1st Form)", "Bazooka", "Kabucha",
     }
-
-    local function scanContainer(container)
-        if not container then return end
-        for _, item in ipairs(container:GetChildren()) do
-            if item:IsA("Tool") then
-                local name = item.Name
-                if item.ToolTip == "Blox Fruit" or table.find(interesting, name) then
-                    if not seen[name] then
-                        seen[name] = true
-                        table.insert(found, name)
-                    end
+    local function scan(c)
+        if not c then return end
+        for _, item in ipairs(c:GetChildren()) do
+            if item:IsA("Tool") and (item.ToolTip == "Blox Fruit" or table.find(interesting, item.Name)) then
+                if not seen[item.Name] then
+                    seen[item.Name] = true
+                    table.insert(found, item.Name)
                 end
             end
         end
     end
-
-    scanContainer(LocalPlayer:FindFirstChild("Backpack"))
-    scanContainer(LocalPlayer.Character)
-
+    scan(LocalPlayer:FindFirstChild("Backpack"))
+    scan(LocalPlayer.Character)
     local char = LocalPlayer.Character
     if char and (char:FindFirstChild("HasBuso") or char:FindFirstChild("Buso")) then
         table.insert(found, "Aura")
     end
-
-    if #found == 0 then
-        return "Chua co item dac biet"
-    end
-    return table.concat(found, ", ")
+    return #found == 0 and "Chua co item dac biet" or table.concat(found, ", ")
 end
 
 -- Collapsible rounded UI (auto-restore)
-local UiRefs = {
-    Gui = nil,
-    Root = nil,
-    Body = nil,
-    ToggleBtn = nil,
-    MiniLabel = nil,
-    InfoLabel = nil,
-    StatusLabel = nil,
-    ItemsLabel = nil,
-    LogLabel = nil,
-}
-
+local UiRefs = {}
 local function ApplyUiCollapseState()
-    if not UiRefs.Root or not UiRefs.Body or not UiRefs.ToggleBtn or not UiRefs.MiniLabel then return end
+    if not UiRefs.Root then return end
     if State.UiCollapsed then
         UiRefs.Body.Visible = false
         UiRefs.MiniLabel.Visible = true
@@ -240,10 +203,7 @@ end
 local function EnsureStatusUI()
     local pg = LocalPlayer:FindFirstChild("PlayerGui")
     if not pg then return end
-
-    if UiRefs.Gui and UiRefs.Gui.Parent == pg and UiRefs.Root and UiRefs.Root.Parent == UiRefs.Gui then
-        return
-    end
+    if UiRefs.Gui and UiRefs.Gui.Parent == pg and UiRefs.Root and UiRefs.Root.Parent == UiRefs.Gui then return end
 
     local old = pg:FindFirstChild("Sea1KaitunBar")
     if old then pcall(function() old:Destroy() end) end
@@ -257,32 +217,25 @@ local function EnsureStatusUI()
     gui.Parent = pg
 
     local root = Instance.new("Frame")
-    root.Name = "Root"
     root.Size = UDim2.new(0, 330, 0, 148)
     root.Position = UDim2.new(0, 12, 0, 12)
     root.BackgroundColor3 = Color3.fromRGB(16, 19, 28)
     root.BackgroundTransparency = 0.08
-    root.BorderSizePixel = 0
     root.Active = true
     root.Draggable = true
     root.Parent = gui
+    Instance.new("UICorner", root).CornerRadius = UDim.new(0, 12)
 
-    local rootCorner = Instance.new("UICorner")
-    rootCorner.CornerRadius = UDim.new(0, 12)
-    rootCorner.Parent = root
-
-    local stroke = Instance.new("UIStroke")
+    local stroke = Instance.new("UIStroke", root)
     stroke.Color = Color3.fromRGB(68, 128, 255)
     stroke.Thickness = 1.2
     stroke.Transparency = 0.35
-    stroke.Parent = root
 
-    local header = Instance.new("Frame")
+    local header = Instance.new("Frame", root)
     header.Size = UDim2.new(1, 0, 0, 34)
     header.BackgroundTransparency = 1
-    header.Parent = root
 
-    local title = Instance.new("TextLabel")
+    local title = Instance.new("TextLabel", header)
     title.Size = UDim2.new(1, -44, 1, 0)
     title.Position = UDim2.new(0, 12, 0, 0)
     title.BackgroundTransparency = 1
@@ -291,22 +244,19 @@ local function EnsureStatusUI()
     title.Font = Enum.Font.GothamBold
     title.TextSize = 13
     title.TextXAlignment = Enum.TextXAlignment.Left
-    title.Parent = header
 
-    local mini = Instance.new("TextLabel")
+    local mini = Instance.new("TextLabel", header)
     mini.Size = UDim2.new(1, -124, 1, 0)
     mini.Position = UDim2.new(0, 108, 0, 0)
     mini.BackgroundTransparency = 1
-    mini.Text = ""
     mini.TextColor3 = Color3.fromRGB(220, 232, 248)
     mini.Font = Enum.Font.GothamMedium
     mini.TextSize = 11
     mini.TextTruncate = Enum.TextTruncate.AtEnd
     mini.TextXAlignment = Enum.TextXAlignment.Left
     mini.Visible = false
-    mini.Parent = header
 
-    local toggle = Instance.new("TextButton")
+    local toggle = Instance.new("TextButton", header)
     toggle.Size = UDim2.new(0, 26, 0, 24)
     toggle.Position = UDim2.new(1, -34, 0.5, -12)
     toggle.BackgroundColor3 = Color3.fromRGB(32, 40, 58)
@@ -314,25 +264,19 @@ local function EnsureStatusUI()
     toggle.Font = Enum.Font.GothamBold
     toggle.TextSize = 15
     toggle.Text = "-"
-    toggle.Parent = header
+    Instance.new("UICorner", toggle).CornerRadius = UDim.new(0, 8)
 
-    local toggleCorner = Instance.new("UICorner")
-    toggleCorner.CornerRadius = UDim.new(0, 8)
-    toggleCorner.Parent = toggle
-
-    local body = Instance.new("Frame")
+    local body = Instance.new("Frame", root)
     body.Size = UDim2.new(1, -20, 1, -42)
     body.Position = UDim2.new(0, 10, 0, 36)
     body.BackgroundTransparency = 1
-    body.Parent = root
 
-    local list = Instance.new("UIListLayout")
+    local list = Instance.new("UIListLayout", body)
     list.Padding = UDim.new(0, 5)
     list.SortOrder = Enum.SortOrder.LayoutOrder
-    list.Parent = body
 
     local function makeLine(order, color)
-        local lbl = Instance.new("TextLabel")
+        local lbl = Instance.new("TextLabel", body)
         lbl.LayoutOrder = order
         lbl.Size = UDim2.new(1, 0, 0, 22)
         lbl.BackgroundColor3 = Color3.fromRGB(24, 29, 42)
@@ -342,77 +286,58 @@ local function EnsureStatusUI()
         lbl.TextSize = 11
         lbl.TextXAlignment = Enum.TextXAlignment.Left
         lbl.TextTruncate = Enum.TextTruncate.AtEnd
-        lbl.Parent = body
-
-        local c = Instance.new("UICorner")
-        c.CornerRadius = UDim.new(0, 7)
-        c.Parent = lbl
-
-        local pad = Instance.new("UIPadding")
+        Instance.new("UICorner", lbl).CornerRadius = UDim.new(0, 7)
+        local pad = Instance.new("UIPadding", lbl)
         pad.PaddingLeft = UDim.new(0, 8)
         pad.PaddingRight = UDim.new(0, 8)
-        pad.Parent = lbl
         return lbl
     end
 
-    UiRefs.Gui = gui
-    UiRefs.Root = root
-    UiRefs.Body = body
-    UiRefs.ToggleBtn = toggle
-    UiRefs.MiniLabel = mini
-    UiRefs.InfoLabel = makeLine(1, Color3.fromRGB(235, 245, 255))
-    UiRefs.StatusLabel = makeLine(2, Color3.fromRGB(120, 235, 175))
-    UiRefs.ItemsLabel = makeLine(3, Color3.fromRGB(255, 215, 120))
-    UiRefs.LogLabel = makeLine(4, Color3.fromRGB(185, 198, 220))
+    UiRefs = {
+        Gui = gui, Root = root, Body = body, ToggleBtn = toggle, MiniLabel = mini,
+        InfoLabel = makeLine(1, Color3.fromRGB(235, 245, 255)),
+        StatusLabel = makeLine(2, Color3.fromRGB(120, 235, 175)),
+        ItemsLabel = makeLine(3, Color3.fromRGB(255, 215, 120)),
+        LogLabel = makeLine(4, Color3.fromRGB(185, 198, 220)),
+    }
 
     toggle.MouseButton1Click:Connect(function()
         State.UiCollapsed = not State.UiCollapsed
         ApplyUiCollapseState()
     end)
-
     ApplyUiCollapseState()
 end
 
 local function UpdateUI()
     EnsureStatusUI()
     if not UiRefs.InfoLabel then return end
-
     local lv = GetLevel()
-    local beli = FormatNum(GetBeli())
-    local frag = FormatNum(GetFragments())
-    local acc = LocalPlayer.Name
     local auraTag = IsAuraActive() and "ON" or "OFF"
-
     UiRefs.MiniLabel.Text = string.format("Lv.%d | %s", lv, State.Status)
-    UiRefs.InfoLabel.Text = string.format("Acc: %s | Lv: %d | %s | F:%s | A:%s", acc, lv, beli, frag, auraTag)
+    UiRefs.InfoLabel.Text = string.format("Acc: %s | Lv: %d | %s | F:%s | A:%s", LocalPlayer.Name, lv, FormatNum(GetBeli()), FormatNum(GetFragments()), auraTag)
     UiRefs.StatusLabel.Text = "Trang thai: " .. State.Status
     UiRefs.ItemsLabel.Text = "Items: " .. GetOwnedItemsSummary()
     UiRefs.LogLabel.Text = "Log: " .. State.LastErr
 end
 
--- Deep lag fix & notification hiding
+-- Deep lag fix & Anti-AFK
 local function ApplyOptimization()
     if Config.HideNotifications then
         pcall(function()
             local pg = LocalPlayer:FindFirstChild("PlayerGui")
-            local main = pg and pg:FindFirstChild("Main")
-            local notif = main and main:FindFirstChild("Notifications")
+            local notif = pg and pg:FindFirstChild("Main") and pg.Main:FindFirstChild("Notifications")
             if notif then notif.Visible = false end
         end)
     end
     if not Config.DeepLagFix then return end
-
     pcall(function()
         local lighting = game:GetService("Lighting")
         lighting.GlobalShadows = false
         lighting.FogEnd = 1e9
         for _, v in ipairs(lighting:GetChildren()) do
-            if v:IsA("PostEffect") or v:IsA("Atmosphere") then
-                v:Destroy()
-            end
+            if v:IsA("PostEffect") or v:IsA("Atmosphere") then v:Destroy() end
         end
     end)
-
     pcall(function()
         for _, obj in ipairs(Workspace:GetDescendants()) do
             if obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") then
@@ -424,13 +349,12 @@ local function ApplyOptimization()
     end)
 end
 
--- Anti-AFK
 LocalPlayer.Idled:Connect(function()
     VirtualUser:CaptureController()
     VirtualUser:ClickButton2(Vector2.new())
 end)
 
--- Movement & upright facing
+-- Movement
 local function StopTween()
     if State.CurrentTween then
         pcall(function() State.CurrentTween:Cancel() end)
@@ -453,9 +377,7 @@ end
 
 local function FaceAnchor(pos, lookAtPos)
     local dir = Vector3.new(lookAtPos.X - pos.X, 0, lookAtPos.Z - pos.Z)
-    if dir.Magnitude < 0.01 then
-        return CFrame.new(pos)
-    end
+    if dir.Magnitude < 0.01 then return CFrame.new(pos) end
     return CFrame.lookAt(pos, pos + dir)
 end
 
@@ -478,9 +400,7 @@ local function MoveTo(cf)
     end
 
     if State.CurrentTween and State.CurrentTween.PlaybackState == Enum.PlaybackState.Playing then
-        if (tick() - State.TweenStartedAt) < 4 then
-            return
-        end
+        if (tick() - State.TweenStartedAt) < 4 then return end
         StopTween()
     end
 
@@ -493,7 +413,7 @@ local function MoveTo(cf)
     State.CurrentTween:Play()
 end
 
--- Name matching helpers
+-- Name matching
 local function NameMatches(actualName, expectedName)
     if not actualName or not expectedName then return false end
     if actualName == expectedName then return true end
@@ -508,21 +428,18 @@ local function FindNpcCFrameByName(npcName, fallbackCf)
         for _, npc in ipairs(npcs:GetChildren()) do
             if NameMatches(npc.Name, npcName) then
                 local nhrp = npc:FindFirstChild("HumanoidRootPart") or npc:FindFirstChild("Head") or npc:FindFirstChildWhichIsA("BasePart")
-                if nhrp then
-                    return nhrp.CFrame
-                end
+                if nhrp then return nhrp.CFrame end
             end
         end
     end
     return fallbackCf
 end
 
--- Fruit Hunt & Store (max 5 consecutive tries, no delay)
+-- Fruit Hunt + Store (x5 no delay) + Auto Random
 local function IsFruitTool(item)
     if not item or not item:IsA("Tool") then return false end
     if item.ToolTip == "Blox Fruit" then return true end
-    local n = item.Name:lower()
-    return n:find("fruit", 1, true) ~= nil
+    return item.Name:lower():find("fruit", 1, true) ~= nil
 end
 
 local function FindWorldFruit()
@@ -535,28 +452,21 @@ local function FindWorldFruit()
             local handle = obj:FindFirstChild("Handle") or obj:FindFirstChildWhichIsA("BasePart")
             if handle then
                 local d = (handle.Position - refPos).Magnitude
-                if d < bestDist then
-                    bestTool, bestPart, bestDist = obj, handle, d
-                end
+                if d < bestDist then bestTool, bestPart, bestDist = obj, handle, d end
             end
         elseif obj:IsA("BasePart") and obj.Name:lower():find("fruit", 1, true) then
             local d = (obj.Position - refPos).Magnitude
-            if d < bestDist then
-                bestTool, bestPart, bestDist = nil, obj, d
-            end
+            if d < bestDist then bestTool, bestPart, bestDist = nil, obj, d end
         end
     end
     return bestPart, bestTool
 end
 
 local function FindInventoryFruit()
-    local containers = { LocalPlayer:FindFirstChild("Backpack"), LocalPlayer.Character }
-    for _, c in ipairs(containers) do
+    for _, c in ipairs({ LocalPlayer:FindFirstChild("Backpack"), LocalPlayer.Character }) do
         if c then
             for _, item in ipairs(c:GetChildren()) do
-                if IsFruitTool(item) then
-                    return item
-                end
+                if IsFruitTool(item) then return item end
             end
         end
     end
@@ -565,32 +475,36 @@ end
 
 local function StoreFruitRetries(fruitTool)
     local comm = GetComm()
+    local baseName = fruitTool and fruitTool.Name:gsub("%s*Fruit$", "") or "Fruit"
     local stored = false
+
     for i = 1, Config.StoreMaxRetries do
-        local ok, res = false, nil
-        if comm and fruitTool then
-            ok, res = pcall(function()
-                return comm:InvokeServer("StoreFruit", fruitTool.Name, fruitTool)
-            end)
-        end
-        if ok and res ~= false then
+        local current = FindInventoryFruit() or fruitTool
+        if not current then
             stored = true
-            State.LastErr = "StoreOK:" .. tostring(fruitTool and fruitTool.Name or "Fruit") .. "#" .. tostring(i)
             break
+        end
+        local ok1, ok2, ok3 = false, false, false
+        if comm then
+            ok1 = pcall(function() comm:InvokeServer("StoreFruit", baseName, current) end)
+            if not FindInventoryFruit() then stored = true; break end
+            ok2 = pcall(function() comm:InvokeServer("StoreFruit", current.Name, current) end)
+            if not FindInventoryFruit() then stored = true; break end
+            ok3 = pcall(function() comm:InvokeServer("StoreFruit", baseName) end)
+            if not FindInventoryFruit() then stored = true; break end
         end
         State.LastErr = "StoreTry:" .. tostring(i) .. "/" .. tostring(Config.StoreMaxRetries)
-        if not FindInventoryFruit() then
-            stored = true
-            break
+        if ok1 or ok2 or ok3 then
+            State.LastErr = "StoreSent#" .. tostring(i)
         end
     end
+
     State.PendingFruitStore = false
     return stored
 end
 
 local function StepFruitHunt()
     if not Config.FruitHuntEnabled then return false end
-
     local fruitPart, fruitTool = FindWorldFruit()
     if fruitPart then
         StopTween()
@@ -613,16 +527,14 @@ end
 
 local function StepAutoRandomFruit()
     if not Config.AutoRandomFruit then return false end
-    if (tick() - State.LastRandomFruitCall) < Config.RandomFruitInterval then
-        return false
-    end
+    if (tick() - State.LastRandomFruitCall) < Config.RandomFruitInterval then return false end
 
     State.LastRandomFruitCall = tick()
     State.Status = "Random Fruit..."
     local comm = GetComm()
     if comm then
         pcall(function() comm:InvokeServer("Cousin", "Buy") end)
-        pcall(function() comm:InvokeServer("BuyFruit") end)
+        pcall(function() comm:InvokeServer("Cousin", true) end)
     end
 
     local invFruit = FindInventoryFruit()
@@ -640,9 +552,7 @@ local function EquipBestMelee()
     if not char or not bp then return nil end
 
     local equipped = char:FindFirstChildOfClass("Tool")
-    if equipped and equipped.ToolTip == "Melee" then
-        return equipped
-    end
+    if equipped and equipped.ToolTip == "Melee" then return equipped end
 
     for _, tool in ipairs(bp:GetChildren()) do
         if tool:IsA("Tool") and tool.ToolTip == "Melee" then
@@ -675,19 +585,13 @@ local function BringMobsAround(mobName, centerPos)
         end
     end
 
-    if #candidates < Config.BringMinMobs then
-        return
-    end
-
+    if #candidates < Config.BringMinMobs then return end
     table.sort(candidates, function(a, b) return a.dist < b.dist end)
 
     local offsets = {
-        Vector3.new(2.5, 0, 0),
-        Vector3.new(-2.5, 0, 0),
-        Vector3.new(0, 0, 2.5),
-        Vector3.new(0, 0, -2.5),
+        Vector3.new(2.5, 0, 0), Vector3.new(-2.5, 0, 0),
+        Vector3.new(0, 0, 2.5), Vector3.new(0, 0, -2.5),
     }
-
     local limit = math.min(#candidates, Config.BringMaxMobs)
     for i = 1, limit do
         local entry = candidates[i]
@@ -709,7 +613,6 @@ local function FastAttack(target)
 
     local tool = EquipBestMelee()
     if not tool then return end
-
     pcall(function() tool:Activate() end)
 
     local net = ReplicatedStorage:FindFirstChild("Modules") and ReplicatedStorage.Modules:FindFirstChild("Net")
@@ -730,8 +633,7 @@ end
 
 local function FindNearestMob(mobName, refPos)
     local best, bestDist = nil, math.huge
-
-    local function scanFolder(folder)
+    local function scan(folder)
         if not folder then return end
         for _, mob in ipairs(folder:GetChildren()) do
             if mob ~= LocalPlayer.Character and NameMatches(mob.Name, mobName) then
@@ -739,39 +641,28 @@ local function FindNearestMob(mobName, refPos)
                 local mhum = mob:FindFirstChildOfClass("Humanoid")
                 if mhrp and mhum and mhum.Health > 0 then
                     local d = (mhrp.Position - refPos).Magnitude
-                    if d < bestDist then
-                        best = mob
-                        bestDist = d
-                    end
+                    if d < bestDist then best, bestDist = mob, d end
                 end
             end
         end
     end
-
-    scanFolder(Workspace:FindFirstChild("Enemies"))
-    if not best then
-        scanFolder(Workspace)
-    end
+    scan(Workspace:FindFirstChild("Enemies"))
+    if not best then scan(Workspace) end
     return best
 end
 
--- Quest detection (reset cleanly on completion)
+-- Quest detection
 local function ClearQuestCache()
-    QuestCache.Name = nil
-    QuestCache.Mob = nil
-    QuestCache.AcceptedAt = 0
-    QuestCache.LastProgressText = ""
-    QuestCache.LastProgressAt = 0
+    QuestCache.Name, QuestCache.Mob, QuestCache.AcceptedAt = nil, nil, 0
+    QuestCache.LastProgressText, QuestCache.LastProgressAt = "", 0
 end
 
 local function HasActiveQuest(expectedMob)
     local pg = LocalPlayer:FindFirstChild("PlayerGui")
-    local uiSaysActive = false
-    local currentText = ""
+    local uiSaysActive, currentText = false, ""
 
     if pg then
-        local main = pg:FindFirstChild("Main")
-        local qFrame = main and main:FindFirstChild("Quest")
+        local qFrame = pg:FindFirstChild("Main") and pg.Main:FindFirstChild("Quest")
         if qFrame and qFrame.Visible then
             uiSaysActive = true
             for _, obj in ipairs(qFrame:GetDescendants()) do
@@ -780,7 +671,6 @@ local function HasActiveQuest(expectedMob)
                 end
             end
         end
-
         if not uiSaysActive then
             for _, gui in ipairs(pg:GetChildren()) do
                 if gui:IsA("ScreenGui") and gui.Enabled and gui.Name ~= "Sea1KaitunBar" then
@@ -818,54 +708,40 @@ local function HasActiveQuest(expectedMob)
     if QuestCache.Mob == expectedMob and (tick() - QuestCache.AcceptedAt) <= Config.QuestCacheTTL then
         return true
     end
-
-    if QuestCache.Mob == expectedMob then
-        ClearQuestCache()
-    end
+    if QuestCache.Mob == expectedMob then ClearQuestCache() end
     return false
 end
 
 local function GetQuestForLevel(lv)
     local chosen = Sea1Quests[1]
     for _, q in ipairs(Sea1Quests) do
-        if lv >= q.MinLv then
-            chosen = q
-        else
-            break
-        end
+        if lv >= q.MinLv then chosen = q else break end
     end
     return chosen
 end
 
 -- Priority gates
 local function EnsureTeam()
-    if LocalPlayer.Team and LocalPlayer.Team.Name == Config.Team then
-        return true
-    end
+    if LocalPlayer.Team and LocalPlayer.Team.Name == Config.Team then return true end
     State.Status = "Chon team " .. Config.Team
     local comm = GetComm()
-    if comm then
-        pcall(function() comm:InvokeServer("SetTeam", Config.Team) end)
-    end
+    if comm then pcall(function() comm:InvokeServer("SetTeam", Config.Team) end) end
     return false
 end
 
 local function StepAutoStats()
     if tick() - State.LastStatCall < Config.StatInterval then return end
     State.LastStatCall = tick()
-
     local comm = GetComm()
     if not comm then return end
-
     local cycle = Config.StatRatioMelee + Config.StatRatioDefense
-    local pos = (math.floor(tick() / Config.StatInterval) % cycle)
+    local pos = math.floor(tick() / Config.StatInterval) % cycle
     local stat = (pos < Config.StatRatioMelee) and "Melee" or "Defense"
     pcall(function() comm:InvokeServer("AddPoint", stat, 1) end)
 end
 
 local function StepAbilities()
     local comm = GetComm()
-
     if tick() - State.LastAbilityCall >= 8 then
         State.LastAbilityCall = tick()
         if comm then
@@ -874,12 +750,9 @@ local function StepAbilities()
             end
         end
     end
-
     if Config.AutoAura and not IsAuraActive() and (tick() - State.LastAuraToggle) >= 4 then
         State.LastAuraToggle = tick()
-        if comm then
-            pcall(function() comm:InvokeServer("Buso") end)
-        end
+        if comm then pcall(function() comm:InvokeServer("Buso") end) end
         if not IsAuraActive() and VirtualInputManager then
             pcall(function()
                 VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.J, false, game)
@@ -895,11 +768,8 @@ local function StepShopAndKen()
     State.LastShopCall = tick()
     local comm = GetComm()
     if not comm then return end
-
     local beli = GetBeli()
-    if beli >= 750000 then
-        pcall(function() comm:InvokeServer("KenTalk", "Buy") end)
-    end
+    if beli >= 750000 then pcall(function() comm:InvokeServer("KenTalk", "Buy") end) end
     if beli >= 2500000 then
         pcall(function() comm:InvokeServer("BuyFishmanKarate") end)
     elseif beli >= 750000 then
@@ -911,25 +781,20 @@ local function StepShopAndKen()
 end
 
 local function HasSaber()
-    local bp = LocalPlayer:FindFirstChild("Backpack")
-    local char = LocalPlayer.Character
+    local bp, char = LocalPlayer:FindFirstChild("Backpack"), LocalPlayer.Character
     return (bp and bp:FindFirstChild("Saber")) or (char and char:FindFirstChild("Saber"))
 end
 
 local function StepSaber()
-    if GetLevel() < Config.SaberMinLevel or HasSaber() then return false end
-    if State.SaberTries >= State.SaberMaxTries then return false end
-
+    if GetLevel() < Config.SaberMinLevel or HasSaber() or State.SaberTries >= State.SaberMaxTries then return false end
     local boss = FindNearestMob("Saber Expert", LocalPlayer.Character and LocalPlayer.Character:GetPivot().Position or Vector3.zero)
     if not boss then
         MoveTo(CFrame.new(-1458, 30, -5040))
         State.Status = "Cho Saber Expert"
         return true
     end
-
     local char = LocalPlayer.Character
-    local hrp = char and char:FindFirstChild("HumanoidRootPart")
-    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    local hrp, hum = char and char:FindFirstChild("HumanoidRootPart"), char and char:FindFirstChildOfClass("Humanoid")
     local mhrp = boss:FindFirstChild("HumanoidRootPart")
     if hrp and mhrp then
         if hum then hum.PlatformStand = false end
@@ -937,11 +802,9 @@ local function StepSaber()
         State.Status = "Danh Saber Expert"
         local bv = EnsureAnchor(hrp)
         bv.Velocity = Vector3.zero
-        hrp.AssemblyLinearVelocity = Vector3.zero
-        hrp.AssemblyAngularVelocity = Vector3.zero
+        hrp.AssemblyLinearVelocity, hrp.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
         local hoverPos = mhrp.Position + Vector3.new(0, Config.FarmHeight, 0)
-        local desired = FaceAnchor(hoverPos, mhrp.Position)
-        hrp.CFrame = hrp.CFrame:Lerp(desired, 0.55)
+        hrp.CFrame = hrp.CFrame:Lerp(FaceAnchor(hoverPos, mhrp.Position), 0.55)
         FastAttack(boss)
         State.SaberTries += 1
     end
@@ -952,7 +815,6 @@ local function StepTravelSea2()
     if GetLevel() < Config.Sea2MinLevel then return false end
     local comm = GetComm()
     if not comm then return false end
-
     State.Status = "Qua Sea 2"
     if State.Sea2Step == 0 then
         pcall(function() comm:InvokeServer("DressrosaQuestNpc", "Check") end)
@@ -962,19 +824,16 @@ local function StepTravelSea2()
     local ice = FindNearestMob("Ice Admiral", LocalPlayer.Character and LocalPlayer.Character:GetPivot().Position or Vector3.zero)
     if ice then
         local char = LocalPlayer.Character
-        local hrp = char and char:FindFirstChild("HumanoidRootPart")
-        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        local hrp, hum = char and char:FindFirstChild("HumanoidRootPart"), char and char:FindFirstChildOfClass("Humanoid")
         local mhrp = ice:FindFirstChild("HumanoidRootPart")
         if hrp and mhrp then
             if hum then hum.PlatformStand = false end
             StopTween()
             local bv = EnsureAnchor(hrp)
             bv.Velocity = Vector3.zero
-            hrp.AssemblyLinearVelocity = Vector3.zero
-            hrp.AssemblyAngularVelocity = Vector3.zero
+            hrp.AssemblyLinearVelocity, hrp.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
             local hoverPos = mhrp.Position + Vector3.new(0, Config.FarmHeight, 0)
-            local desired = FaceAnchor(hoverPos, mhrp.Position)
-            hrp.CFrame = hrp.CFrame:Lerp(desired, 0.55)
+            hrp.CFrame = hrp.CFrame:Lerp(FaceAnchor(hoverPos, mhrp.Position), 0.55)
             FastAttack(ice)
         end
         return true
@@ -986,10 +845,8 @@ end
 local function RedeemAllCodes()
     if not Config.AutoCodes or State.CodesDone then return end
     State.CodesDone = true
-    local remotes = ReplicatedStorage:FindFirstChild("Remotes")
-    local codeRemote = remotes and remotes:FindFirstChild("RedeemCode")
+    local codeRemote = ReplicatedStorage:FindFirstChild("Remotes") and ReplicatedStorage.Remotes:FindFirstChild("RedeemCode")
     if not codeRemote then return end
-
     task.spawn(function()
         for _, code in ipairs(RedeemCodes) do
             pcall(function() codeRemote:InvokeServer(code) end)
@@ -998,7 +855,7 @@ local function RedeemAllCodes()
     end)
 end
 
--- Main farming loop
+-- Main farming loop (tween thẳng theo tên NPC & tên quái)
 local function StepFarmQuest()
     local char = LocalPlayer.Character
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -1015,8 +872,7 @@ local function StepFarmQuest()
     if not HasActiveQuest(q.Mob) then
         State.Status = "Nhan Quest: " .. q.Mob
         local npcCf = FindNpcCFrameByName(q.NpcName, q.Npc)
-        local distNpc = (hrp.Position - npcCf.Position).Magnitude
-        if distNpc > 22 then
+        if (hrp.Position - npcCf.Position).Magnitude > 22 then
             MoveTo(npcCf)
         else
             StopTween()
@@ -1024,18 +880,13 @@ local function StepFarmQuest()
             local bv = EnsureAnchor(hrp)
             bv.Velocity = Vector3.zero
             hrp.AssemblyLinearVelocity = Vector3.zero
-
             if comm and tick() - State.LastQuestCall > 1.8 then
                 State.LastQuestCall = tick()
                 local tryId = (QuestCache.FailCount % 2 == 1) and 2 or q.Id
-                local ok, res = pcall(function()
-                    return comm:InvokeServer("StartQuest", q.Quest, tryId)
-                end)
+                local ok, res = pcall(function() return comm:InvokeServer("StartQuest", q.Quest, tryId) end)
                 if ok then
-                    QuestCache.Name = q.Quest
-                    QuestCache.Mob = q.Mob
-                    QuestCache.AcceptedAt = tick()
-                    QuestCache.LastProgressAt = tick()
+                    QuestCache.Name, QuestCache.Mob = q.Quest, q.Mob
+                    QuestCache.AcceptedAt, QuestCache.LastProgressAt = tick(), tick()
                     State.LastErr = "QuestOK:" .. q.Quest .. "#" .. tostring(tryId)
                 else
                     QuestCache.FailCount += 1
@@ -1048,31 +899,10 @@ local function StepFarmQuest()
 
     local target = FindNearestMob(q.Mob, hrp.Position)
     if not target then
-        if State.SearchMobName ~= q.Mob then
-            State.SearchMobName = q.Mob
-            State.SearchStartedAt = tick()
-            State.SearchHopIndex = 0
-        elseif (tick() - State.SearchStartedAt) >= Config.SearchStuckTimeout then
-            State.SearchStartedAt = tick()
-            State.SearchHopIndex += 1
-            StopTween()
-        end
-
-        local dest = q.MobPos
-        if q.FallbackPos and #q.FallbackPos > 0 then
-            local slot = (State.SearchHopIndex % (#q.FallbackPos + 1))
-            if slot > 0 then
-                dest = q.FallbackPos[slot]
-            end
-        end
-
         State.Status = "Bay toi: " .. q.Mob
-        MoveTo(dest + Vector3.new(0, Config.FarmHeight, 0))
+        MoveTo(q.MobPos + Vector3.new(0, Config.FarmHeight, 0))
         return
     end
-
-    State.SearchMobName = nil
-    State.SearchHopIndex = 0
 
     local mhrp = target:FindFirstChild("HumanoidRootPart")
     local mhum = target:FindFirstChildOfClass("Humanoid")
@@ -1086,13 +916,12 @@ local function StepFarmQuest()
     hrp.CanCollide = false
     local bv = EnsureAnchor(hrp)
     bv.Velocity = Vector3.zero
-    hrp.AssemblyLinearVelocity = Vector3.zero
-    hrp.AssemblyAngularVelocity = Vector3.zero
+    hrp.AssemblyLinearVelocity, hrp.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
 
     local hoverPos = mhrp.Position + Vector3.new(0, Config.FarmHeight, 0)
     local desired = FaceAnchor(hoverPos, mhrp.Position)
     if (hrp.Position - desired.Position).Magnitude > 1.5 then
-        hrp.CFrame = hrp.CFrame:Lerp(desired, 0.55)
+        MoveTo(desired)
     else
         hrp.CFrame = desired
     end
@@ -1108,37 +937,19 @@ RedeemAllCodes()
 task.spawn(function()
     while task.wait(0.1) do
         local ok, err = pcall(function()
-            if not EnsureTeam() then
-                UpdateUI()
-                return
-            end
+            if not EnsureTeam() then UpdateUI(); return end
             StepAutoStats()
             StepAbilities()
             StepShopAndKen()
 
-            if StepFruitHunt() then
-                UpdateUI()
-                return
-            end
-            if StepAutoRandomFruit() then
-                UpdateUI()
-                return
-            end
-            if StepTravelSea2() then
-                UpdateUI()
-                return
-            end
-            if StepSaber() then
-                UpdateUI()
-                return
-            end
+            if StepFruitHunt() then UpdateUI(); return end
+            if StepAutoRandomFruit() then UpdateUI(); return end
+            if StepTravelSea2() then UpdateUI(); return end
+            if StepSaber() then UpdateUI(); return end
 
             StepFarmQuest()
         end)
-
-        if not ok then
-            State.LastErr = tostring(err)
-        end
+        if not ok then State.LastErr = tostring(err) end
         UpdateUI()
     end
 end)
