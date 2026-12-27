@@ -1,435 +1,323 @@
--- Sea 1 Kaitun - Name-Based Auto Tween (Delta Ready)
+-- Sea 1 Manual Coord Collector (Heartbeat Lock + CFrame Boost Fallback)
 if not game:IsLoaded() then game.Loaded:Wait() end
 
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
-local VirtualUser = game:GetService("VirtualUser")
-local VirtualInputManager = game:GetService("VirtualInputManager")
-
 local LocalPlayer = Players.LocalPlayer
 
-local Config = {
-    Team = "Pirates",
-    FlySpeed = 210,
-    FarmHeight = 17,
-    BringEnabled = true,
-    BringRadius = 55,
-    BringMinMobs = 3,
-    BringMaxMobs = 4,
-    BringInterval = 0.35,
-    AttackInterval = 0.03,
-    DeepScanInterval = 0.7,
-    QuestCacheTTL = 12,
-    AutoAura = true,
-    UiCollapsed = false,
+local Islands = {
+    { Name = "Starter_Bandit",  Hint = "Bandit (Lv.0)" },
+    { Name = "Jungle",          Hint = "Monkey / Gorilla (Lv.10-15)" },
+    { Name = "Pirate_Buggy",    Hint = "Pirate / Brute (Lv.30-40)" },
+    { Name = "Desert",          Hint = "Desert Bandit / Officer (Lv.60-75)" },
+    { Name = "Snow",            Hint = "Snow Bandit / Snowman (Lv.90-100)" },
+    { Name = "Marine_Fortress", Hint = "Chief Petty Officer (Lv.120)" },
+    { Name = "Skylands_Upper",  Hint = "Sky Bandit (Lv.150)" },
+    { Name = "Skylands_Lower",  Hint = "Dark Master (Lv.175)" },
+    { Name = "Prison",          Hint = "Prisoner / Dangerous Prisoner (Lv.190-210)" },
+    { Name = "Impel_Wait",      Hint = "Ruthless Prisoner (Lv.225)" },
+    { Name = "Colosseum",       Hint = "Toga Warrior / Gladiator (Lv.250-275)" },
+    { Name = "Magma",           Hint = "Military Soldier / Spy (Lv.300-325)" },
+    { Name = "Underwater_City", Hint = "Fishman Warrior / Commando (Lv.375-400)" },
+    { Name = "Sky_Exp1_Mole",   Hint = "God's Guard (Lv.450)" },
+    { Name = "Sky_Exp1_Shanda", Hint = "Shanda (Lv.475)" },
+    { Name = "Sky_Exp2",        Hint = "Royal Squad / Soldier (Lv.525-550)" },
+    { Name = "Fountain",        Hint = "Galley Pirate / Captain (Lv.625-650)" },
+    { Name = "Saber_Area",      Hint = "Saber Expert (Boss)" },
 }
 
 local State = {
-    Status = "Khoi tao...",
-    LastErr = "None",
-    CurrentTween = nil,
-    TweenTargetPos = nil,
-    TweenStartedAt = 0,
-    LastDeepScanAt = 0,
-    LastQuestCall = 0,
-    LastBringCall = 0,
-    LastAttackCall = 0,
-    LastAuraToggle = 0,
+    Index = 1,
+    Speed = 120,
+    Jump = 250,
+    BoostEnabled = true,
+    Saved = {},
+    Collapsed = false,
 }
 
-local LearnedPos = {}
-local QuestCache = { Name = nil, Mob = nil, AcceptedAt = 0, FailCount = 0, LastText = "" }
-
-local Sea1Quests = {
-    { MinLv = 0,   Quest = "BanditQuest1",    Id = 1, Mob = "Bandit",             NpcName = "Bandit Quest Giver",     Npc = CFrame.new(1059, 16, 1549),     MobPos = CFrame.new(1140, 16, 1630) },
-    { MinLv = 10,  Quest = "JungleQuest",     Id = 1, Mob = "Monkey",             NpcName = "Adventurer",             Npc = CFrame.new(-1601, 36, 153),    MobPos = CFrame.new(-1623, 21, 142) },
-    { MinLv = 15,  Quest = "JungleQuest",     Id = 2, Mob = "Gorilla",            NpcName = "Adventurer",             Npc = CFrame.new(-1601, 36, 153),    MobPos = CFrame.new(-1237, 6, -486) },
-    { MinLv = 30,  Quest = "BuggyQuest1",     Id = 1, Mob = "Pirate",             NpcName = "Pirate Adventurer",      Npc = CFrame.new(-1140, 4, 3827),    MobPos = CFrame.new(-1205, 4, 3915) },
-    { MinLv = 40,  Quest = "BuggyQuest1",     Id = 2, Mob = "Brute",              NpcName = "Pirate Adventurer",      Npc = CFrame.new(-1140, 4, 3827),    MobPos = CFrame.new(-1145, 15, 4300) },
-    { MinLv = 60,  Quest = "DesertQuest",     Id = 1, Mob = "Desert Bandit",      NpcName = "Desert Adventurer",      Npc = CFrame.new(894, 6, 4392),      MobPos = CFrame.new(932, 6, 4480) },
-    { MinLv = 75,  Quest = "DesertQuest",     Id = 2, Mob = "Desert Officer",     NpcName = "Desert Adventurer",      Npc = CFrame.new(894, 6, 4392),     MobPos = CFrame.new(1570, 10, 4370) },
-    { MinLv = 90,  Quest = "SnowQuest",       Id = 1, Mob = "Snow Bandit",        NpcName = "Villager",               Npc = CFrame.new(1385, 87, -1298),   MobPos = CFrame.new(1287, 105, -1442) },
-    { MinLv = 100, Quest = "SnowQuest",       Id = 2, Mob = "Snowman",            NpcName = "Villager",               Npc = CFrame.new(1385, 87, -1298),   MobPos = CFrame.new(1200, 105, -1442) },
-    { MinLv = 120, Quest = "MarineQuest2",    Id = 1, Mob = "Chief Petty Officer",NpcName = "Marine",                 Npc = CFrame.new(-5039, 28, 4324),   MobPos = CFrame.new(-4882, 22, 4257) },
-    { MinLv = 150, Quest = "SkyQuest",        Id = 1, Mob = "Sky Bandit",         NpcName = "Sky Adventurer",         Npc = CFrame.new(-4839, 717, -2622), MobPos = CFrame.new(-4955, 718, -2890) },
-    { MinLv = 175, Quest = "SkyQuest",        Id = 2, Mob = "Dark Master",        NpcName = "Sky Adventurer",         Npc = CFrame.new(-4839, 717, -2622), MobPos = CFrame.new(-5250, 390, -2270) },
-    { MinLv = 190, Quest = "PrisonerQuest",   Id = 1, Mob = "Prisoner",           NpcName = "Jail Keeper",            Npc = CFrame.new(530, 1, 474),       MobPos = CFrame.new(480, 1, 580) },
-    { MinLv = 210, Quest = "PrisonerQuest",   Id = 2, Mob = "Dangerous Prisoner", NpcName = "Jail Keeper",            Npc = CFrame.new(530, 1, 474),       MobPos = CFrame.new(560, 1, 650) },
-    { MinLv = 225, Quest = "ImpelQuest",      Id = 1, Mob = "Ruthless Prisoner",  NpcName = "Head Jailer",            Npc = CFrame.new(5190, 2, 886),     MobPos = CFrame.new(5290, 2, 950) },
-    { MinLv = 250, Quest = "ColosseumQuest",  Id = 1, Mob = "Toga Warrior",       NpcName = "Colosseum Quest Giver",  Npc = CFrame.new(-1580, 7, -2982),   MobPos = CFrame.new(-1812, 50, -2743) },
-    { MinLv = 275, Quest = "ColosseumQuest",  Id = 2, Mob = "Gladiator",          NpcName = "Colosseum Quest Giver",  Npc = CFrame.new(-1580, 7, -2982),   MobPos = CFrame.new(-1420, 15, -2850) },
-    { MinLv = 300, Quest = "MagmaQuest",      Id = 1, Mob = "Military Soldier",   NpcName = "The Mayor",              Npc = CFrame.new(-5313, 12, 8515),   MobPos = CFrame.new(-5412, 11, 8522) },
-    { MinLv = 325, Quest = "MagmaQuest",      Id = 2, Mob = "Military Spy",       NpcName = "The Mayor",              Npc = CFrame.new(-5313, 12, 8515),   MobPos = CFrame.new(-5800, 80, 8750) },
-    { MinLv = 375, Quest = "FishmanQuest",    Id = 1, Mob = "Fishman Warrior",    NpcName = "King Neptune",           Npc = CFrame.new(61122, 18, 1569),   MobPos = CFrame.new(60840, 18, 1512) },
-    { MinLv = 400, Quest = "FishmanQuest",    Id = 2, Mob = "Fishman Commando",   NpcName = "King Neptune",           Npc = CFrame.new(61122, 18, 1569),   MobPos = CFrame.new(61860, 55, 1600) },
-    { MinLv = 450, Quest = "SkyExp1Quest",    Id = 1, Mob = "God's Guard",        NpcName = "Mole",                   Npc = CFrame.new(-4721, 845, -1954), MobPos = CFrame.new(-4702, 845, -1902) },
-    { MinLv = 475, Quest = "SkyExp1Quest",    Id = 2, Mob = "Shanda",             NpcName = "Mole",                   Npc = CFrame.new(-4721, 845, -1954), MobPos = CFrame.new(-7678, 5566, -4972) },
-    { MinLv = 525, Quest = "SkyExp2Quest",    Id = 1, Mob = "Royal Squad",        NpcName = "Sky Quest Giver 2",      Npc = CFrame.new(-7906, 5635, -1413),MobPos = CFrame.new(-7620, 5635, -1460) },
-    { MinLv = 550, Quest = "SkyExp2Quest",    Id = 2, Mob = "Royal Soldier",      NpcName = "Sky Quest Giver 2",      Npc = CFrame.new(-7906, 5635, -1413),MobPos = CFrame.new(-7830, 5605, -1750) },
-    { MinLv = 625, Quest = "FountainQuest",   Id = 1, Mob = "Galley Pirate",      NpcName = "Freezeburg Quest Giver", Npc = CFrame.new(5256, 38, 4050),    MobPos = CFrame.new(5580, 38, 3980) },
-    { MinLv = 650, Quest = "FountainQuest",   Id = 2, Mob = "Galley Captain",     NpcName = "Freezeburg Quest Giver", Npc = CFrame.new(5256, 38, 4050),    MobPos = CFrame.new(5660, 48, 4020) },
-}
-
-local function GetComm()
-    local remotes = ReplicatedStorage:FindFirstChild("Remotes")
-    return remotes and remotes:FindFirstChild("CommF_")
+local function round(n)
+    return math.floor((tonumber(n) or 0) + 0.5)
 end
 
-local function GetLevel()
-    local data = LocalPlayer:FindFirstChild("Data")
-    local lv = data and data:FindFirstChild("Level")
-    return lv and lv.Value or 0
-end
-
-local function NormalizeName(s)
-    if not s then return "" end
-    return s:lower():gsub("%[.-%]", ""):gsub("lv%.?%s*%d+", ""):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
-end
-
-local function NameMatches(a, b)
-    if not a or not b then return false end
-    if a == b then return true end
-    local na, nb = NormalizeName(a), NormalizeName(b)
-    if na == nb or na:find(nb, 1, true) then return true end
-    if nb:sub(-1) == "s" and na:find(nb:sub(1, -2), 1, true) then return true end
-    if na:sub(-1) == "s" and nb:find(na:sub(1, -2), 1, true) then return true end
-    return false
-end
-
-local function GetPartPivot(inst)
-    if not inst then return nil end
-    if inst:IsA("BasePart") then return inst.CFrame end
-    local hrp = inst:FindFirstChild("HumanoidRootPart") or inst:FindFirstChild("Head") or inst:FindFirstChildWhichIsA("BasePart")
-    return hrp and hrp.CFrame
-end
-
-local function FindLiveTargetByName(folderName, targetName, refPos)
-    local folder = Workspace:FindFirstChild(folderName)
-    local bestObj, bestCf, bestDist = nil, nil, math.huge
-
-    local function scan(container)
-        if not container then return end
-        for _, obj in ipairs(container:GetChildren()) do
-            if obj ~= LocalPlayer.Character and NameMatches(obj.Name, targetName) then
-                local hum = obj:FindFirstChildOfClass("Humanoid")
-                if not hum or hum.Health > 0 then
-                    local cf = GetPartPivot(obj)
-                    if cf then
-                        local d = (cf.Position - refPos).Magnitude
-                        if d < bestDist then
-                            bestObj, bestCf, bestDist = obj, cf, d
-                        end
-                    end
-                end
+local function nearestMob(pos)
+    local enemies = Workspace:FindFirstChild("Enemies")
+    if not enemies then return nil end
+    local bestName, bestDist = nil, 150
+    for _, m in ipairs(enemies:GetChildren()) do
+        local hrp = m:FindFirstChild("HumanoidRootPart") or m:FindFirstChildWhichIsA("BasePart")
+        local hum = m:FindFirstChildOfClass("Humanoid")
+        if hrp and hum and hum.Health > 0 then
+            local d = (hrp.Position - pos).Magnitude
+            if d < bestDist then
+                bestDist = d
+                bestName = m.Name
             end
         end
     end
+    return bestName
+end
 
-    scan(folder)
-    if not bestObj and (tick() - State.LastDeepScanAt) >= Config.DeepScanInterval then
-        State.LastDeepScanAt = tick()
-        for _, obj in ipairs(Workspace:GetDescendants()) do
-            if obj:IsA("Model") and obj ~= LocalPlayer.Character and NameMatches(obj.Name, targetName) then
-                local hum = obj:FindFirstChildOfClass("Humanoid")
-                if not hum or hum.Health > 0 then
-                    local cf = GetPartPivot(obj)
-                    if cf then
-                        local d = (cf.Position - refPos).Magnitude
-                        if d < bestDist then
-                            bestObj, bestCf, bestDist = obj, cf, d
-                        end
-                    end
-                end
-            end
+local function buildExport()
+    local lines = { "local Sea1CollectedCoords = {" }
+    for i, isl in ipairs(Islands) do
+        local s = State.Saved[i]
+        if s then
+            table.insert(lines, string.format("    [%d] = { Name = %q, Mob = %q, Pos = %s },", i, isl.Name, s.mob or "", s.cfStr))
+        else
+            table.insert(lines, string.format("    [%d] = { Name = %q, Pos = nil },", i, isl.Name))
         end
     end
-    return bestObj, bestCf
+    table.insert(lines, "}")
+    return table.concat(lines, "\n")
 end
 
-local function StopTween()
-    if State.CurrentTween then
-        pcall(function() State.CurrentTween:Cancel() end)
-        State.CurrentTween = nil
+-- Lock Speed/Jump + optional CFrame nudge
+RunService.Heartbeat:Connect(function(dt)
+    local char = LocalPlayer.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not hum or not hrp then return end
+
+    pcall(function()
+        hum.UseJumpPower = true
+        hum.WalkSpeed = State.Speed
+        hum.JumpPower = State.Jump
+    end)
+
+    if State.BoostEnabled and hum.MoveDirection.Magnitude > 0.05 then
+        local step = math.clamp(State.Speed * 0.012, 0, 8) * (dt * 60)
+        hrp.CFrame = hrp.CFrame + (hum.MoveDirection.Unit * step)
     end
-    State.TweenTargetPos = nil
-end
+end)
 
-local function EnsureAnchor(hrp)
-    local bv = hrp:FindFirstChild("Sea1BV")
-    if not bv then
-        bv = Instance.new("BodyVelocity")
-        bv.Name = "Sea1BV"
-        bv.MaxForce = Vector3.new(1e5, 1e5, 1e5)
-        bv.Velocity = Vector3.zero
-        bv.Parent = hrp
-    end
-    return bv
-end
-
-local function MoveTo(cf)
+UserInputService.JumpRequest:Connect(function()
+    if not State.BoostEnabled then return end
     local char = LocalPlayer.Character
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
     if not hrp then return end
-    hrp.CanCollide = false
-    EnsureAnchor(hrp).Velocity = Vector3.zero
+    local vy = math.clamp(State.Jump * 0.35, 35, 220)
+    hrp.AssemblyLinearVelocity = Vector3.new(hrp.AssemblyLinearVelocity.X, vy, hrp.AssemblyLinearVelocity.Z)
+end)
 
-    local dist = (hrp.Position - cf.Position).Magnitude
-    if dist < 10 then
-        StopTween()
-        hrp.CFrame = cf
+-- UI
+local pg = LocalPlayer:WaitForChild("PlayerGui")
+local old = pg:FindFirstChild("Sea1CoordCollector")
+if old then old:Destroy() end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "Sea1CoordCollector"
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 999
+gui.Parent = pg
+
+local root = Instance.new("Frame")
+root.Size = UDim2.new(0, 326, 0, 246)
+root.Position = UDim2.new(0, 12, 0, 12)
+root.BackgroundColor3 = Color3.fromRGB(16, 20, 30)
+root.Active = true
+root.Draggable = true
+root.Parent = gui
+Instance.new("UICorner", root).CornerRadius = UDim.new(0, 12)
+
+local stroke = Instance.new("UIStroke", root)
+stroke.Color = Color3.fromRGB(70, 145, 255)
+stroke.Thickness = 1.2
+
+local header = Instance.new("TextLabel")
+header.Size = UDim2.new(1, -44, 0, 28)
+header.Position = UDim2.new(0, 10, 0, 4)
+header.BackgroundTransparency = 1
+header.TextColor3 = Color3.fromRGB(135, 205, 255)
+header.Font = Enum.Font.GothamBold
+header.TextSize = 12
+header.TextXAlignment = Enum.TextXAlignment.Left
+header.Parent = root
+
+local miniBtn = Instance.new("TextButton")
+miniBtn.Size = UDim2.new(0, 26, 0, 24)
+miniBtn.Position = UDim2.new(1, -34, 0, 6)
+miniBtn.BackgroundColor3 = Color3.fromRGB(32, 42, 62)
+miniBtn.TextColor3 = Color3.new(1, 1, 1)
+miniBtn.Font = Enum.Font.GothamBold
+miniBtn.TextSize = 15
+miniBtn.Text = "-"
+miniBtn.Parent = root
+Instance.new("UICorner", miniBtn).CornerRadius = UDim.new(0, 7)
+
+local body = Instance.new("Frame")
+body.Size = UDim2.new(1, -20, 1, -38)
+body.Position = UDim2.new(0, 10, 0, 34)
+body.BackgroundTransparency = 1
+body.Parent = root
+
+local infoLbl = Instance.new("TextLabel")
+infoLbl.Size = UDim2.new(1, 0, 0, 34)
+infoLbl.BackgroundColor3 = Color3.fromRGB(24, 30, 44)
+infoLbl.TextColor3 = Color3.fromRGB(235, 244, 255)
+infoLbl.Font = Enum.Font.GothamMedium
+infoLbl.TextSize = 11
+infoLbl.TextWrapped = true
+infoLbl.TextXAlignment = Enum.TextXAlignment.Left
+infoLbl.Parent = body
+Instance.new("UICorner", infoLbl).CornerRadius = UDim.new(0, 8)
+local p0 = Instance.new("UIPadding", infoLbl); p0.PaddingLeft = UDim.new(0, 8); p0.PaddingRight = UDim.new(0, 8)
+
+local function makeRow(y, text, defaultVal, setter)
+    local l = Instance.new("TextLabel")
+    l.Size = UDim2.new(0, 102, 0, 28)
+    l.Position = UDim2.new(0, 0, 0, y)
+    l.BackgroundTransparency = 1
+    l.Text = text
+    l.TextColor3 = Color3.fromRGB(190, 206, 230)
+    l.Font = Enum.Font.GothamMedium
+    l.TextSize = 11
+    l.TextXAlignment = Enum.TextXAlignment.Left
+    l.Parent = body
+
+    local box = Instance.new("TextBox")
+    box.Size = UDim2.new(0, 112, 0, 28)
+    box.Position = UDim2.new(0, 106, 0, y)
+    box.BackgroundColor3 = Color3.fromRGB(28, 35, 50)
+    box.TextColor3 = Color3.fromRGB(255, 230, 140)
+    box.Font = Enum.Font.GothamBold
+    box.TextSize = 12
+    box.Text = tostring(defaultVal)
+    box.ClearTextOnFocus = false
+    box.Parent = body
+    Instance.new("UICorner", box).CornerRadius = UDim.new(0, 7)
+
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0, 80, 0, 28)
+    btn.Position = UDim2.new(1, -80, 0, y)
+    btn.BackgroundColor3 = Color3.fromRGB(42, 68, 112)
+    btn.TextColor3 = Color3.new(1, 1, 1)
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 11
+    btn.Text = "Ap dung"
+    btn.Parent = body
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 7)
+
+    local function apply()
+        local n = tonumber(box.Text)
+        if not n then return end
+        n = math.clamp(round(n), 1, 1000)
+        box.Text = tostring(n)
+        setter(n)
+    end
+
+    btn.MouseButton1Click:Connect(apply)
+    box.FocusLost:Connect(apply)
+end
+
+makeRow(42, "Speed (1-1000):", State.Speed, function(v) State.Speed = v end)
+makeRow(76, "Jump (1-1000):", State.Jump, function(v) State.Jump = v end)
+
+local boostBtn = Instance.new("TextButton")
+boostBtn.Size = UDim2.new(1, 0, 0, 28)
+boostBtn.Position = UDim2.new(0, 0, 0, 110)
+boostBtn.BackgroundColor3 = Color3.fromRGB(46, 98, 168)
+boostBtn.TextColor3 = Color3.new(1, 1, 1)
+boostBtn.Font = Enum.Font.GothamBold
+boostBtn.TextSize = 11
+boostBtn.Text = "Boost CFrame: ON"
+boostBtn.Parent = body
+Instance.new("UICorner", boostBtn).CornerRadius = UDim.new(0, 8)
+boostBtn.MouseButton1Click:Connect(function()
+    State.BoostEnabled = not State.BoostEnabled
+    boostBtn.Text = State.BoostEnabled and "Boost CFrame: ON" or "Boost CFrame: OFF"
+    boostBtn.BackgroundColor3 = State.BoostEnabled and Color3.fromRGB(46, 98, 168) or Color3.fromRGB(58, 64, 78)
+end)
+
+local logLbl = Instance.new("TextLabel")
+logLbl.Size = UDim2.new(1, 0, 0, 20)
+logLbl.Position = UDim2.new(0, 0, 0, 182)
+logLbl.BackgroundTransparency = 1
+logLbl.TextColor3 = Color3.fromRGB(125, 235, 175)
+logLbl.Font = Enum.Font.GothamMedium
+logLbl.TextSize = 10
+logLbl.TextXAlignment = Enum.TextXAlignment.Left
+logLbl.TextTruncate = Enum.TextTruncate.AtEnd
+logLbl.Text = "Len dao roi bam Copy & Next"
+logLbl.Parent = body
+
+local function mkBtn(text, x, w, color, cb)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(0, w, 0, 32)
+    b.Position = UDim2.new(0, x, 0, 144)
+    b.BackgroundColor3 = color
+    b.TextColor3 = Color3.new(1, 1, 1)
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 11
+    b.Text = text
+    b.Parent = body
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 8)
+    b.MouseButton1Click:Connect(cb)
+end
+
+local function refresh()
+    local cur = Islands[State.Index]
+    local nxt = Islands[State.Index + 1]
+    header.Text = string.format("%d/%d %s", State.Index, #Islands, cur.Name)
+    if nxt then
+        infoLbl.Text = string.format("Dang lay: %s\nTiep theo: %d/%d %s", cur.Hint, State.Index + 1, #Islands, nxt.Name)
+    else
+        infoLbl.Text = string.format("Dang lay: %s\nDa toi moc cuoi (18/18)", cur.Hint)
+    end
+end
+
+mkBtn("Prev", 0, 56, Color3.fromRGB(40, 48, 66), function()
+    State.Index = math.max(1, State.Index - 1)
+    refresh()
+end)
+
+mkBtn("Copy & Next", 62, 182, Color3.fromRGB(34, 130, 86), function()
+    local char = LocalPlayer.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not hrp then
+        logLbl.Text = "Khong thay HumanoidRootPart"
         return
     end
+    local p = hrp.Position
+    local cfStr = string.format("CFrame.new(%d, %d, %d)", round(p.X), round(p.Y), round(p.Z))
+    local mob = nearestMob(p)
+    local cur = Islands[State.Index]
+    State.Saved[State.Index] = { cfStr = cfStr, mob = mob }
 
-    if State.CurrentTween and State.CurrentTween.PlaybackState == Enum.PlaybackState.Playing then
-        if State.TweenTargetPos and (State.TweenTargetPos - cf.Position).Magnitude < 16 and (tick() - State.TweenStartedAt) < 3.5 then
-            return
+    local copied = false
+    pcall(function()
+        if setclipboard then
+            setclipboard(string.format("-- [%d/%d] %s\n%s", State.Index, #Islands, cur.Name, cfStr))
+            copied = true
         end
-        StopTween()
-    end
-
-    State.TweenStartedAt = tick()
-    State.TweenTargetPos = cf.Position
-    State.CurrentTween = TweenService:Create(hrp, TweenInfo.new(math.max(dist / Config.FlySpeed, 0.08), Enum.EasingStyle.Linear), { CFrame = cf })
-    State.CurrentTween:Play()
-end
-
-local function EquipMelee()
-    local char = LocalPlayer.Character
-    local bp = LocalPlayer:FindFirstChild("Backpack")
-    if not char or not bp then return nil end
-    local eq = char:FindFirstChildOfClass("Tool")
-    if eq and eq.ToolTip == "Melee" then return eq end
-    for _, t in ipairs(bp:GetChildren()) do
-        if t:IsA("Tool") and t.ToolTip == "Melee" then
-            t.Parent = char
-            return t
-        end
-    end
-    return eq
-end
-
-local function BringMobsAround(mobName, centerPos)
-    if not Config.BringEnabled or (tick() - State.LastBringCall) < Config.BringInterval then return end
-    State.LastBringCall = tick()
-    local enemies = Workspace:FindFirstChild("Enemies")
-    if not enemies then return end
-
-    local list = {}
-    for _, mob in ipairs(enemies:GetChildren()) do
-        if NameMatches(mob.Name, mobName) then
-            local mhrp = mob:FindFirstChild("HumanoidRootPart")
-            local mhum = mob:FindFirstChildOfClass("Humanoid")
-            if mhrp and mhum and mhum.Health > 0 then
-                local d = (mhrp.Position - centerPos).Magnitude
-                if d <= Config.BringRadius then
-                    table.insert(list, { hrp = mhrp, hum = mhum, d = d })
-                end
-            end
-        end
-    end
-    if #list < Config.BringMinMobs then return end
-    table.sort(list, function(a, b) return a.d < b.d end)
-    local offs = { Vector3.new(2.5,0,0), Vector3.new(-2.5,0,0), Vector3.new(0,0,2.5), Vector3.new(0,0,-2.5) }
-    for i = 1, math.min(#list, Config.BringMaxMobs) do
-        local p = centerPos + (offs[i] or Vector3.zero)
-        pcall(function()
-            list[i].hum.PlatformStand = false
-            list[i].hrp.CanCollide = false
-            list[i].hrp.AssemblyLinearVelocity = Vector3.zero
-            list[i].hrp.CFrame = CFrame.lookAt(p, centerPos)
-        end)
-    end
-end
-
-local function FastAttack(target)
-    if (tick() - State.LastAttackCall) < Config.AttackInterval then return end
-    State.LastAttackCall = tick()
-    local tool = EquipMelee()
-    if tool then pcall(function() tool:Activate() end) end
-    local net = ReplicatedStorage:FindFirstChild("Modules") and ReplicatedStorage.Modules:FindFirstChild("Net")
-    local mhrp = target and (target:FindFirstChild("HumanoidRootPart") or target:FindFirstChildWhichIsA("BasePart"))
-    if net and mhrp then
-        local regAtk = net:FindFirstChild("RE/RegisterAttack")
-        local regHit = net:FindFirstChild("RE/RegisterHit")
-        if regAtk and regHit then
-            pcall(function()
-                regAtk:FireServer(0)
-                regHit:FireServer(mhrp, { { target, mhrp } })
-            end)
-        end
-    end
-end
-
-local function HasActiveQuest(expectedMob)
-    local pg = LocalPlayer:FindFirstChild("PlayerGui")
-    local qFrame = pg and pg:FindFirstChild("Main") and pg.Main:FindFirstChild("Quest")
-    if qFrame and qFrame.Visible then
-        QuestCache.AcceptedAt = tick()
-        return true
-    end
-    return QuestCache.Mob == expectedMob and (tick() - QuestCache.AcceptedAt) <= Config.QuestCacheTTL
-end
-
-local function GetQuestForLevel(lv)
-    local chosen = Sea1Quests[1]
-    for _, q in ipairs(Sea1Quests) do
-        if lv >= q.MinLv then chosen = q else break end
-    end
-    return chosen
-end
-
-local function StepAura()
-    if not Config.AutoAura or (tick() - State.LastAuraToggle) < 4 then return end
-    local char = LocalPlayer.Character
-    if char and (char:FindFirstChild("Buso") or char:FindFirstChild("HasBuso")) then return end
-    State.LastAuraToggle = tick()
-    local comm = GetComm()
-    if comm then pcall(function() comm:InvokeServer("Buso") end) end
-    if VirtualInputManager then
-        pcall(function()
-            VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.J, false, game)
-            task.wait(0.05)
-            VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.J, false, game)
-        end)
-    end
-end
-
--- UI thu gon
-local uiRefs = {}
-local function EnsureUI()
-    local pg = LocalPlayer:FindFirstChild("PlayerGui")
-    if not pg or (uiRefs.Gui and uiRefs.Gui.Parent == pg) then return end
-    local old = pg:FindFirstChild("Sea1NameTweenUI"); if old then old:Destroy() end
-
-    local gui = Instance.new("ScreenGui", pg)
-    gui.Name = "Sea1NameTweenUI"; gui.ResetOnSpawn = false; gui.DisplayOrder = 999
-
-    local root = Instance.new("Frame", gui)
-    root.Size = UDim2.new(0, 310, 0, 96); root.Position = UDim2.new(0, 12, 0, 12)
-    root.BackgroundColor3 = Color3.fromRGB(16, 20, 30); root.Active = true; root.Draggable = true
-    Instance.new("UICorner", root).CornerRadius = UDim.new(0, 11)
-
-    local btn = Instance.new("TextButton", root)
-    btn.Size = UDim2.new(0, 26, 0, 22); btn.Position = UDim2.new(1, -32, 0, 6)
-    btn.BackgroundColor3 = Color3.fromRGB(34, 44, 66); btn.TextColor3 = Color3.new(1,1,1)
-    btn.Font = Enum.Font.GothamBold; btn.TextSize = 14; btn.Text = "-"
-    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
-
-    local l1 = Instance.new("TextLabel", root)
-    l1.Size = UDim2.new(1, -44, 0, 26); l1.Position = UDim2.new(0, 10, 0, 4)
-    l1.BackgroundTransparency = 1; l1.TextColor3 = Color3.fromRGB(130, 210, 255)
-    l1.Font = Enum.Font.GothamBold; l1.TextSize = 12; l1.TextXAlignment = Enum.TextXAlignment.Left
-
-    local l2 = Instance.new("TextLabel", root)
-    l2.Size = UDim2.new(1, -20, 0, 24); l2.Position = UDim2.new(0, 10, 0, 34)
-    l2.BackgroundTransparency = 1; l2.TextColor3 = Color3.fromRGB(125, 235, 175)
-    l2.Font = Enum.Font.GothamMedium; l2.TextSize = 11; l2.TextXAlignment = Enum.TextXAlignment.Left; l2.TextTruncate = Enum.TextTruncate.AtEnd
-
-    local l3 = Instance.new("TextLabel", root)
-    l3.Size = UDim2.new(1, -20, 0, 24); l3.Position = UDim2.new(0, 10, 0, 62)
-    l3.BackgroundTransparency = 1; l3.TextColor3 = Color3.fromRGB(190, 202, 224)
-    l3.Font = Enum.Font.GothamMedium; l3.TextSize = 10; l3.TextXAlignment = Enum.TextXAlignment.Left; l3.TextTruncate = Enum.TextTruncate.AtEnd
-
-    btn.MouseButton1Click:Connect(function()
-        Config.UiCollapsed = not Config.UiCollapsed
-        l2.Visible, l3.Visible = not Config.UiCollapsed, not Config.UiCollapsed
-        btn.Text = Config.UiCollapsed and "+" or "-"
-        root.Size = Config.UiCollapsed and UDim2.new(0, 270, 0, 34) or UDim2.new(0, 310, 0, 96)
     end)
 
-    uiRefs = { Gui = gui, L1 = l1, L2 = l2, L3 = l3 }
-end
+    local full = buildExport()
+    pcall(function()
+        if writefile then writefile("sea1_coords_18.lua", full) end
+    end)
 
-LocalPlayer.Idled:Connect(function()
-    VirtualUser:CaptureController()
-    VirtualUser:ClickButton2(Vector2.new())
-end)
-
-task.spawn(function()
-    while task.wait(0.1) do
-        local ok, err = pcall(function()
-            EnsureUI()
-            local lv = GetLevel()
-            if not LocalPlayer.Team or LocalPlayer.Team.Name ~= Config.Team then
-                State.Status = "Chon team " .. Config.Team
-                local comm = GetComm()
-                if comm then pcall(function() comm:InvokeServer("SetTeam", Config.Team) end) end
-                return
-            end
-
-            StepAura()
-
-            local char = LocalPlayer.Character
-            local hrp = char and char:FindFirstChild("HumanoidRootPart")
-            local hum = char and char:FindFirstChildOfClass("Humanoid")
-            if not hrp or not hum or hum.Health <= 0 then return end
-
-            local q = GetQuestForLevel(lv)
-            local comm = GetComm()
-
-            -- Pha 1: Auto Tween theo ten NPC
-            if not HasActiveQuest(q.Mob) then
-                local _, npcCf = FindLiveTargetByName("NPCs", q.NpcName, hrp.Position)
-                if npcCf then LearnedPos["NPC_" .. q.NpcName] = npcCf end
-                npcCf = npcCf or LearnedPos["NPC_" .. q.NpcName] or q.Npc
-
-                State.Status = "TweenNPC: " .. q.NpcName
-                if (hrp.Position - npcCf.Position).Magnitude > 18 then
-                    MoveTo(npcCf + Vector3.new(0, 4, 0))
-                    return
-                end
-                StopTween()
-                if comm and (tick() - State.LastQuestCall) > 1.5 then
-                    State.LastQuestCall = tick()
-                    local tryId = (QuestCache.FailCount % 2 == 1) and 2 or q.Id
-                    local okQ, resQ = pcall(function() return comm:InvokeServer("StartQuest", q.Quest, tryId) end)
-                    if okQ then
-                        QuestCache.Name, QuestCache.Mob, QuestCache.AcceptedAt = q.Quest, q.Mob, tick()
-                        State.LastErr = "QuestOK:" .. q.Quest .. "#" .. tostring(tryId)
-                    else
-                        QuestCache.FailCount += 1
-                        State.LastErr = "QuestErr:" .. tostring(resQ)
-                    end
-                end
-                return
-            end
-
-            -- Pha 2: Auto Tween theo ten Mob
-            local mob, mobCf = FindLiveTargetByName("Enemies", q.Mob, hrp.Position)
-            if not mob or not mobCf then
-                local fallbackCf = LearnedPos[q.Mob] or q.MobPos
-                State.Status = "TimMob: " .. q.Mob
-                MoveTo(fallbackCf + Vector3.new(0, Config.FarmHeight, 0))
-                return
-            end
-
-            LearnedPos[q.Mob] = mobCf
-            State.Status = "TweenMob: " .. q.Mob
-            local dist = (hrp.Position - mobCf.Position).Magnitude
-            if dist > 32 then
-                MoveTo(mobCf + Vector3.new(0, Config.FarmHeight, 0))
-                return
-            end
-
-            StopTween()
-            BringMobsAround(q.Mob, mobCf.Position)
-
-            local hoverPos = mobCf.Position + Vector3.new(0, Config.FarmHeight, 0)
-            local lookDir = Vector3.new(mobCf.Position.X - hoverPos.X, 0, mobCf.Position.Z - hoverPos.Z)
-            local desired = lookDir.Magnitude > 0.01 and CFrame.lookAt(hoverPos, hoverPos + lookDir) or CFrame.new(hoverPos)
-            local bv = EnsureAnchor(hrp)
-            bv.Velocity = Vector3.zero
-            hrp.AssemblyLinearVelocity, hrp.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
-            hrp.CFrame = (dist > 1.5) and hrp.CFrame:Lerp(desired, 0.55) or desired
-            FastAttack(mob)
-        end)
-        if not ok then State.LastErr = tostring(err) end
-        if uiRefs.L1 then
-            uiRefs.L1.Text = string.format("Lv.%d | %s", GetLevel(), LocalPlayer.Name)
-            uiRefs.L2.Text = State.Status
-            uiRefs.L3.Text = "Log: " .. State.LastErr
-        end
+    logLbl.Text = (copied and "Copied " or "Saved ") .. cur.Name .. ": " .. cfStr
+    if State.Index < #Islands then
+        State.Index += 1
+    else
+        print(full)
+        logLbl.Text = "Xong 18/18! Da in bang full ra Console"
     end
+    refresh()
 end)
+
+mkBtn("Next", 250, 56, Color3.fromRGB(40, 48, 66), function()
+    State.Index = math.min(#Islands, State.Index + 1)
+    refresh()
+end)
+
+miniBtn.MouseButton1Click:Connect(function()
+    State.Collapsed = not State.Collapsed
+    body.Visible = not State.Collapsed
+    miniBtn.Text = State.Collapsed and "+" or "-"
+    root.Size = State.Collapsed and UDim2.new(0, 326, 0, 36) or UDim2.new(0, 326, 0, 246)
+end)
+
+refresh()
