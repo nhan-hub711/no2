@@ -1,10 +1,11 @@
--- Sea 1 Kaitun Script (Full 18/18 + Safe Sky Sweep + Whirlpool 2-Stage + Delta Ready)
+-- Sea 1 Kaitun Script (Full 18/18 + Stepped Noclip + No-Yield MoveTo + Delta Ready)
 if not game:IsLoaded() then
     game.Loaded:Wait()
 end
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 local VirtualUser = game:GetService("VirtualUser")
@@ -14,7 +15,7 @@ local LocalPlayer = Players.LocalPlayer
 
 local Config = {
     Team = "Pirates",
-    FlySpeed = 205,
+    FlySpeed = 230,
     FarmHeight = 14,
     BringEnabled = true,
     BringRadius = 55,
@@ -46,8 +47,8 @@ local State = {
     CurrentTween = nil,
     TweenStartedAt = 0,
     TweenTargetPos = nil,
-    LastPosCheckAt = 0,
-    LastCheckedPos = nil,
+    LastMoveTick = nil,
+    NoclipConn = nil,
     SweepMobName = nil,
     SweepIndex = 1,
     LastSweepAt = 0,
@@ -97,9 +98,9 @@ local Sea1Quests = {
     { MinLv = 90,  Quest = "SnowQuest",        Id = 1, Mob = "Snow Bandit",         NpcName = "Villager",                Npc = CFrame.new(1385, 87, -1298),   MobPos = CFrame.new(1287, 105, -1442),  Anchors = { CFrame.new(1287, 115, -1442), CFrame.new(1390, 115, -1380), CFrame.new(1180, 115, -1510) } },
     { MinLv = 100, Quest = "SnowQuest",        Id = 2, Mob = "Snowman",             NpcName = "Villager",                Npc = CFrame.new(1385, 87, -1298),   MobPos = CFrame.new(1200, 105, -1442),  Anchors = { CFrame.new(1200, 115, -1442), CFrame.new(1090, 115, -1350), CFrame.new(1290, 115, -1540) } },
     { MinLv = 120, Quest = "MarineQuest2",     Id = 1, Mob = "Chief Petty Officer", NpcName = "Marine",                  Npc = CFrame.new(-5039, 28, 4324),   MobPos = CFrame.new(-4882, 22, 4257),   Anchors = { CFrame.new(-4882, 40, 4257), CFrame.new(-4760, 40, 4360), CFrame.new(-4980, 40, 4150) } },
-    -- [7/18] Skylands_Upper (chinh dung tang may 718)
+    -- [7/18] Skylands_Upper
     { MinLv = 150, Quest = "SkyQuest",         Id = 1, Mob = "Sky Bandit",          NpcName = "Sky Adventurer",          Npc = CFrame.new(-4839, 717, -2622), MobPos = CFrame.new(-4955, 718, -2890), Anchors = { CFrame.new(-4955, 725, -2890), CFrame.new(-4855, 725, -2740), CFrame.new(-5050, 725, -2950) } },
-    -- [8/18] Skylands_Lower (chinh dung tang may 390)
+    -- [8/18] Skylands_Lower
     { MinLv = 175, Quest = "SkyQuest",         Id = 2, Mob = "Dark Master",         NpcName = "Sky Adventurer",          Npc = CFrame.new(-4839, 717, -2622), MobPos = CFrame.new(-5250, 390, -2270), Anchors = { CFrame.new(-5250, 400, -2270), CFrame.new(-5150, 400, -2380), CFrame.new(-5340, 400, -2180) } },
     -- [9/18] Prison
     { MinLv = 190, Quest = "PrisonerQuest",    Id = 1, Mob = "Prisoner",            NpcName = "Jail Keeper",             Npc = CFrame.new(530, 1, 474),       MobPos = CFrame.new(5290, 10, 380),     Anchors = { CFrame.new(5290, 10, 380), CFrame.new(5200, 22, 460), CFrame.new(5390, 22, 310) } },
@@ -380,55 +381,55 @@ local function FaceAnchor(pos, lookAtPos)
     return CFrame.lookAt(pos, pos + dir)
 end
 
+-- Auto Noclip moi frame truoc physics
+if not State.NoclipConn then
+    State.NoclipConn = RunService.Stepped:Connect(function()
+        local char = LocalPlayer.Character
+        if not char then return end
+        for _, part in ipairs(char:GetDescendants()) do
+            if part:IsA("BasePart") and part.CanCollide then
+                part.CanCollide = false
+            end
+        end
+    end)
+end
+
 local function MoveTo(cf)
     local char = LocalPlayer.Character
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
     local hum = char and char:FindFirstChildOfClass("Humanoid")
     if not hrp then return end
 
-    if hum then hum.PlatformStand = false end
-    hrp.CanCollide = false
+    StopTween()
+    if hum then
+        hum.PlatformStand = false
+        pcall(function() hum:ChangeState(Enum.HumanoidStateType.Physics) end)
+    end
 
-    local dist = (hrp.Position - cf.Position).Magnitude
-    if dist < 12 then
-        StopTween()
-        EnsureAnchor(hrp).Velocity = Vector3.zero
-        hrp.CFrame = cf
+    local bv = EnsureAnchor(hrp)
+    local delta = cf.Position - hrp.Position
+    local dist = delta.Magnitude
+
+    if dist < 10 then
+        State.LastMoveTick = tick()
+        bv.Velocity = Vector3.zero
         hrp.AssemblyLinearVelocity = Vector3.zero
+        hrp.AssemblyAngularVelocity = Vector3.zero
+        hrp.CFrame = cf
         return
     end
 
-    -- Khi bay xa thi thao neo BV de tranh bi giu dung lung chung ngoai khong trung
-    local oldBv = hrp:FindFirstChild("Sea1BV")
-    if oldBv and dist > 60 then
-        oldBv:Destroy()
-    end
+    local now = tick()
+    local dt = State.LastMoveTick and math.clamp(now - State.LastMoveTick, 0.01, 0.2) or 0.1
+    State.LastMoveTick = now
 
-    if (tick() - State.LastPosCheckAt) >= 2.5 then
-        if State.LastCheckedPos and (hrp.Position - State.LastCheckedPos).Magnitude < 5 and dist > 18 then
-            StopTween()
-            hrp.CFrame = hrp.CFrame + Vector3.new(0, 22, 0)
-        end
-        State.LastCheckedPos = hrp.Position
-        State.LastPosCheckAt = tick()
-    end
+    local step = math.min(dist, math.max(Config.FlySpeed, 140) * dt)
+    local nextPos = hrp.Position + (delta.Unit * step)
 
-    if State.CurrentTween and State.CurrentTween.PlaybackState == Enum.PlaybackState.Playing then
-        if State.TweenTargetPos and (State.TweenTargetPos - cf.Position).Magnitude < 12 and (tick() - State.TweenStartedAt) < 2.2 then
-            return
-        end
-        StopTween()
-    end
-
-    State.TweenStartedAt = tick()
-    State.TweenTargetPos = cf.Position
-    local duration = math.clamp(dist / math.max(Config.FlySpeed, 120), 0.12, 4.5)
-    State.CurrentTween = TweenService:Create(
-        hrp,
-        TweenInfo.new(duration, Enum.EasingStyle.Linear),
-        { CFrame = cf }
-    )
-    State.CurrentTween:Play()
+    bv.Velocity = Vector3.zero
+    hrp.AssemblyLinearVelocity = Vector3.zero
+    hrp.AssemblyAngularVelocity = Vector3.zero
+    hrp.CFrame = CFrame.lookAt(nextPos, cf.Position)
 end
 
 local function NormalizeName(s)
@@ -735,7 +736,6 @@ local function BuildSweepPoints(q, npcCf)
         end
     end
     table.insert(pts, q.MobPos)
-    -- Ra hep quanh diem moc de khong vang ra khoang khong dao may
     local base = (q.Anchors and q.Anchors[1]) or q.MobPos
     if base then
         local p = base.Position
@@ -803,20 +803,20 @@ local function StepFarmQuest()
         elseif (tick() - State.LastSweepAt) >= Config.SweepInterval then
             State.LastSweepAt = tick()
             State.SweepIndex += 1
-            StopTween()
         end
         local sweepPoints = BuildSweepPoints(q, npcCf)
         local idx = ((State.SweepIndex - 1) % #sweepPoints) + 1
+        local pt = sweepPoints[idx]
         local enemiesFolder = Workspace:FindFirstChild("Enemies")
         local enemyCount = enemiesFolder and #enemiesFolder:GetChildren() or 0
         State.LastErr = string.format(
-            "NoMob:%s | E:%d | D:%d",
-            q.Mob,
+            "T:%.0f,%.0f,%.0f | E:%d | D:%d",
+            pt.Position.X, pt.Position.Y, pt.Position.Z,
             enemyCount,
-            math.floor((hrp.Position - sweepPoints[idx].Position).Magnitude)
+            math.floor((hrp.Position - pt.Position).Magnitude)
         )
         State.Status = string.format("Ra dao [%d/%d]: %s", idx, #sweepPoints, q.Mob)
-        MoveTo(sweepPoints[idx] + Vector3.new(0, Config.FarmHeight, 0))
+        MoveTo(pt + Vector3.new(0, Config.FarmHeight, 0))
         return
     end
 
@@ -830,7 +830,6 @@ local function StepFarmQuest()
     BringMobsAround(q.Mob, mhrp.Position)
 
     hum.PlatformStand = false
-    hrp.CanCollide = false
     EnsureAnchor(hrp).Velocity = Vector3.zero
     hrp.AssemblyLinearVelocity, hrp.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
 
