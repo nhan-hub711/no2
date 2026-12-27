@@ -1,4 +1,4 @@
--- Sea 1 Kaitun Script (Full 18/18 Patched + Underwater Whirlpool 2-Stage + Delta Ready)
+-- Sea 1 Kaitun Script (Full 18/18 + Safe Sky Sweep + Whirlpool 2-Stage + Delta Ready)
 if not game:IsLoaded() then
     game.Loaded:Wait()
 end
@@ -15,7 +15,7 @@ local LocalPlayer = Players.LocalPlayer
 local Config = {
     Team = "Pirates",
     FlySpeed = 205,
-    FarmHeight = 17,
+    FarmHeight = 14,
     BringEnabled = true,
     BringRadius = 55,
     BringMinMobs = 3,
@@ -36,7 +36,7 @@ local Config = {
     AutoCodes = true,
     AutoAura = true,
     QuestCacheTTL = 12,
-    SweepInterval = 3.0,
+    SweepInterval = 5.5,
     DeepScanInterval = 0.65,
 }
 
@@ -97,10 +97,10 @@ local Sea1Quests = {
     { MinLv = 90,  Quest = "SnowQuest",        Id = 1, Mob = "Snow Bandit",         NpcName = "Villager",                Npc = CFrame.new(1385, 87, -1298),   MobPos = CFrame.new(1287, 105, -1442),  Anchors = { CFrame.new(1287, 115, -1442), CFrame.new(1390, 115, -1380), CFrame.new(1180, 115, -1510) } },
     { MinLv = 100, Quest = "SnowQuest",        Id = 2, Mob = "Snowman",             NpcName = "Villager",                Npc = CFrame.new(1385, 87, -1298),   MobPos = CFrame.new(1200, 105, -1442),  Anchors = { CFrame.new(1200, 115, -1442), CFrame.new(1090, 115, -1350), CFrame.new(1290, 115, -1540) } },
     { MinLv = 120, Quest = "MarineQuest2",     Id = 1, Mob = "Chief Petty Officer", NpcName = "Marine",                  Npc = CFrame.new(-5039, 28, 4324),   MobPos = CFrame.new(-4882, 22, 4257),   Anchors = { CFrame.new(-4882, 40, 4257), CFrame.new(-4760, 40, 4360), CFrame.new(-4980, 40, 4150) } },
-    -- [7/18] Skylands_Upper
-    { MinLv = 150, Quest = "SkyQuest",         Id = 1, Mob = "Sky Bandit",          NpcName = "Sky Adventurer",          Npc = CFrame.new(-4839, 717, -2622), MobPos = CFrame.new(-5060, 281, -996),   Anchors = { CFrame.new(-5060, 281, -996), CFrame.new(-4955, 718, -2890), CFrame.new(-5180, 290, -1110) } },
-    -- [8/18] Skylands_Lower
-    { MinLv = 175, Quest = "SkyQuest",         Id = 2, Mob = "Dark Master",         NpcName = "Sky Adventurer",          Npc = CFrame.new(-4839, 717, -2622), MobPos = CFrame.new(-5319, 502, -377),   Anchors = { CFrame.new(-5319, 502, -377), CFrame.new(-5250, 390, -2270), CFrame.new(-5430, 505, -490) } },
+    -- [7/18] Skylands_Upper (chinh dung tang may 718)
+    { MinLv = 150, Quest = "SkyQuest",         Id = 1, Mob = "Sky Bandit",          NpcName = "Sky Adventurer",          Npc = CFrame.new(-4839, 717, -2622), MobPos = CFrame.new(-4955, 718, -2890), Anchors = { CFrame.new(-4955, 725, -2890), CFrame.new(-4855, 725, -2740), CFrame.new(-5050, 725, -2950) } },
+    -- [8/18] Skylands_Lower (chinh dung tang may 390)
+    { MinLv = 175, Quest = "SkyQuest",         Id = 2, Mob = "Dark Master",         NpcName = "Sky Adventurer",          Npc = CFrame.new(-4839, 717, -2622), MobPos = CFrame.new(-5250, 390, -2270), Anchors = { CFrame.new(-5250, 400, -2270), CFrame.new(-5150, 400, -2380), CFrame.new(-5340, 400, -2180) } },
     -- [9/18] Prison
     { MinLv = 190, Quest = "PrisonerQuest",    Id = 1, Mob = "Prisoner",            NpcName = "Jail Keeper",             Npc = CFrame.new(530, 1, 474),       MobPos = CFrame.new(5290, 10, 380),     Anchors = { CFrame.new(5290, 10, 380), CFrame.new(5200, 22, 460), CFrame.new(5390, 22, 310) } },
     { MinLv = 210, Quest = "PrisonerQuest",    Id = 2, Mob = "Dangerous Prisoner",  NpcName = "Jail Keeper",             Npc = CFrame.new(530, 1, 474),       MobPos = CFrame.new(5290, 10, 380),     Anchors = { CFrame.new(5290, 10, 380), CFrame.new(560, 22, 650), CFrame.new(5390, 22, 310) } },
@@ -719,17 +719,23 @@ end
 
 local function BuildSweepPoints(q, npcCf)
     local pts = {}
-    if LearnedMobPos[q.Mob] then table.insert(pts, LearnedMobPos[q.Mob]) end
+    if LearnedMobPos[q.Mob] then
+        table.insert(pts, LearnedMobPos[q.Mob])
+    end
     if q.Anchors then
-        for _, cf in ipairs(q.Anchors) do table.insert(pts, cf) end
+        for _, cf in ipairs(q.Anchors) do
+            table.insert(pts, cf)
+        end
     end
     table.insert(pts, q.MobPos)
-    if npcCf then
-        local p = npcCf.Position
-        table.insert(pts, CFrame.new(p + Vector3.new(160, 20, 0)))
-        table.insert(pts, CFrame.new(p + Vector3.new(-160, 20, 0)))
-        table.insert(pts, CFrame.new(p + Vector3.new(0, 20, 160)))
-        table.insert(pts, CFrame.new(p + Vector3.new(0, 20, -160)))
+    -- Ra hep quanh diem moc de khong vang ra khoang khong dao may
+    local base = (q.Anchors and q.Anchors[1]) or q.MobPos
+    if base then
+        local p = base.Position
+        table.insert(pts, CFrame.new(p + Vector3.new(45, 6, 0)))
+        table.insert(pts, CFrame.new(p + Vector3.new(-45, 6, 0)))
+        table.insert(pts, CFrame.new(p + Vector3.new(0, 6, 45)))
+        table.insert(pts, CFrame.new(p + Vector3.new(0, 6, -45)))
     end
     return pts
 end
@@ -751,7 +757,6 @@ local function StepFarmQuest()
     local npcCf = q.Npc
     local comm = GetComm()
 
-    -- Neu la moc Underwater City va chua o vung 60k, bay vao xoay nuoc truoc
     if q.NeedsWhirlpool and (hrp.Position - Config.UnderwaterPos.Position).Magnitude > 4500 then
         State.Status = "Vao xoay nuoc Underwater"
         MoveTo(Config.WhirlpoolPos)
