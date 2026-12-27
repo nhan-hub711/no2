@@ -388,10 +388,24 @@ local function MoveTo(cf)
 
     if hum then hum.PlatformStand = false end
     hrp.CanCollide = false
-    EnsureAnchor(hrp).Velocity = Vector3.zero
+
+    local dist = (hrp.Position - cf.Position).Magnitude
+    if dist < 12 then
+        StopTween()
+        EnsureAnchor(hrp).Velocity = Vector3.zero
+        hrp.CFrame = cf
+        hrp.AssemblyLinearVelocity = Vector3.zero
+        return
+    end
+
+    -- Khi bay xa thi thao neo BV de tranh bi giu dung lung chung ngoai khong trung
+    local oldBv = hrp:FindFirstChild("Sea1BV")
+    if oldBv and dist > 60 then
+        oldBv:Destroy()
+    end
 
     if (tick() - State.LastPosCheckAt) >= 2.5 then
-        if State.LastCheckedPos and (hrp.Position - State.LastCheckedPos).Magnitude < 5 and (hrp.Position - cf.Position).Magnitude > 18 then
+        if State.LastCheckedPos and (hrp.Position - State.LastCheckedPos).Magnitude < 5 and dist > 18 then
             StopTween()
             hrp.CFrame = hrp.CFrame + Vector3.new(0, 22, 0)
         end
@@ -399,16 +413,8 @@ local function MoveTo(cf)
         State.LastPosCheckAt = tick()
     end
 
-    local dist = (hrp.Position - cf.Position).Magnitude
-    if dist < 10 then
-        StopTween()
-        hrp.CFrame = cf
-        hrp.AssemblyLinearVelocity = Vector3.zero
-        return
-    end
-
     if State.CurrentTween and State.CurrentTween.PlaybackState == Enum.PlaybackState.Playing then
-        if State.TweenTargetPos and (State.TweenTargetPos - cf.Position).Magnitude < 15 and (tick() - State.TweenStartedAt) < 3.5 then
+        if State.TweenTargetPos and (State.TweenTargetPos - cf.Position).Magnitude < 12 and (tick() - State.TweenStartedAt) < 2.2 then
             return
         end
         StopTween()
@@ -416,9 +422,10 @@ local function MoveTo(cf)
 
     State.TweenStartedAt = tick()
     State.TweenTargetPos = cf.Position
+    local duration = math.clamp(dist / math.max(Config.FlySpeed, 120), 0.12, 4.5)
     State.CurrentTween = TweenService:Create(
         hrp,
-        TweenInfo.new(math.max(dist / Config.FlySpeed, 0.08), Enum.EasingStyle.Linear),
+        TweenInfo.new(duration, Enum.EasingStyle.Linear),
         { CFrame = cf }
     )
     State.CurrentTween:Play()
@@ -800,6 +807,14 @@ local function StepFarmQuest()
         end
         local sweepPoints = BuildSweepPoints(q, npcCf)
         local idx = ((State.SweepIndex - 1) % #sweepPoints) + 1
+        local enemiesFolder = Workspace:FindFirstChild("Enemies")
+        local enemyCount = enemiesFolder and #enemiesFolder:GetChildren() or 0
+        State.LastErr = string.format(
+            "NoMob:%s | E:%d | D:%d",
+            q.Mob,
+            enemyCount,
+            math.floor((hrp.Position - sweepPoints[idx].Position).Magnitude)
+        )
         State.Status = string.format("Ra dao [%d/%d]: %s", idx, #sweepPoints, q.Mob)
         MoveTo(sweepPoints[idx] + Vector3.new(0, Config.FarmHeight, 0))
         return
